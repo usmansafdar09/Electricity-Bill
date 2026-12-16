@@ -1,0 +1,5 @@
+disco,tariff_category,period_start,period_end,component,rate_per_unit,source_document_id,page
+IESCO,average_all_consumers,2026-01-01,2026-12-31,capacity,14.3259,2,10
+IESCO,average_all_consumers,2026-01-01,2026-12-31,energy_fuel_and_variable_om,8.7861,2,10
+IESCO,average_all_consumers,2026-01-01,2026-12-31,transmission_and_market_operation,1.7993,2,10
+IESCO,average_all_consumers,2026-01-01,2026-12-31,distribution_margin_net,3.2867,2,10

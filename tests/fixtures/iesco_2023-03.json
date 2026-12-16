@@ -1,0 +1,31 @@
+{
+  "source": "IESCO consumer bill, March 2023. Name, address, consumer ID, reference and meter numbers removed.",
+  "purpose": "Format sample only. Rates and tax percentages here are 2023 values and must not be reused for 2026.",
+  "disco": "IESCO",
+  "tariff": "A-1a(01)",
+  "bill_month": "2023-03",
+  "units": 393,
+  "billed_rate_per_unit": 25.53,
+  "fc_surcharge_rate_per_unit": 3.82,
+  "fpa": { "relates_to_month": "2023-01", "units_in_that_month": 558, "rate_per_unit": 0.4779 },
+  "lines": {
+    "cost_of_electricity": 10033,
+    "fuel_price_adjustment": 266.67,
+    "fc_surcharge": 1501.26,
+    "qta_dmc": 1262.16,
+    "electricity_duty": 169,
+    "tv_fee": 35,
+    "gst": 2334,
+    "gst_on_fpa": 46,
+    "electricity_duty_on_fpa": 4
+  },
+  "printed_totals": {
+    "iesco_charges": 13063.09,
+    "govt_charges": 2588,
+    "current_bill": 15335,
+    "total_fpa": 317,
+    "payable_within_due_date": 15652,
+    "late_payment_surcharge": 1280,
+    "payable_after_due_date": 16932
+  }
+}

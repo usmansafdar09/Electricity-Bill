@@ -1,0 +1,90 @@
+/* "How it works" page. Colours come from the calculator's own variables, so light, dark and the
+   chart-safe palette carry over. Layout is one column that reads the same left-to-right or right-to-left. */
+.arch-inner, main.arch, .arch-foot { max-width: 860px; margin-inline: auto; }
+.arch-hero { padding-bottom: 64px; }
+.arch-hero .lede { max-width: 62ch; }
+.arch-hero .back { color: #fff; font-size: .9rem; opacity: .95; }
+.arch-hero .back:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 4px; }
+main.arch { padding: 0 16px 40px; margin-top: -40px; position: relative; }
+
+.kicker { margin: 0; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+/* Spaced capitals suit Latin text; in Urdu they would break the joined letters. */
+[dir="rtl"] .kicker { letter-spacing: 0; text-transform: none; font-size: .8rem; }
+.toc, .legend, .a-sec { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-top: 14px; }
+.toc:first-child { margin-top: 0; }
+.toc ul { list-style: none; margin: 8px 0 0; padding: 0; columns: 2; column-gap: 24px; }
+.toc li { padding: 3px 0; break-inside: avoid; }
+.toc a, .src a { color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 16px; }
+
+.a-sec h2 { margin: 0 0 6px; font-size: 1.2rem; color: var(--head); scroll-margin-top: 12px; }
+.intro { margin: 0 0 14px; color: var(--muted); max-width: 70ch; }
+.note { color: var(--muted); font-size: .85rem; margin: 2px 0 0; }
+
+/* Who does the work: dot and words together, never colour alone. */
+.tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1.5px solid; border-radius: 999px; font-size: .72rem; font-weight: 700; color: var(--ink); background: var(--card); white-space: nowrap; }
+.tag i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.tag-data { border-color: var(--c-energy); } .tag-data i { background: var(--c-energy); }
+.tag-code { border-color: var(--c-capacity); } .tag-code i { background: var(--c-capacity); }
+.tag-reader { border-color: var(--c-adjustments); } .tag-reader i { background: var(--c-adjustments); }
+
+.num { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c-capacity); color: #fff; font-weight: 700; }
+.num.sm { width: 26px; height: 26px; font-size: .8rem; }
+
+/* Pipeline */
+.stages { list-style: none; margin: 0; padding: 0; }
+.stage { position: relative; display: grid; grid-template-columns: 34px 1fr; gap: 14px; padding-bottom: 20px; }
+.stage:not(:last-child)::before { content: ""; position: absolute; inset-inline-start: 16px; top: 38px; bottom: 4px; width: 2px; background: var(--silver); }
+.stage-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stage-head h3 { margin: 0; font-size: 1.02rem; color: var(--head); }
+.stage-body p { margin: 4px 0 0; }
+.stage-body .kicker { margin-top: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.chip { display: inline-flex; flex-direction: column; gap: 1px; padding: 5px 10px; border-radius: 10px; background: var(--ice); color: var(--head); font-size: .8rem; }
+.chip b { font-weight: 600; direction: ltr; unicode-bidi: isolate; }
+.chip small { color: var(--muted); font-size: .7rem; }
+.chips.big { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 4px; }
+.chips.big .chip { padding: 8px 12px; }
+
+/* Where things run */
+.lanes { display: flex; gap: 8px; align-items: stretch; }
+.lane { flex: 1; min-width: 0; padding: 12px 14px; border: 1.5px solid var(--silver); border-radius: 14px; background: var(--card); }
+.lane h3 { margin: 0; font-size: 1rem; color: var(--head); }
+.lane ul { margin: 8px 0 0; padding-inline-start: 18px; }
+.lane li { margin: 2px 0; }
+.lane.private { border: 2.5px solid var(--c-capacity); background: var(--ice); }
+.lock-note { margin: 10px 0 0; font-weight: 700; color: var(--head); font-size: .9rem; }
+.arrow { flex: none; align-self: center; font-size: 1.5rem; color: var(--accent); line-height: 1; }
+.arrow::before { content: "→"; }
+[dir="rtl"] .arrow::before { content: "←"; }
+@media (max-width: 640px) {
+  .lanes { flex-direction: column; }
+  .arrow { align-self: center; }
+  .arrow::before, [dir="rtl"] .arrow::before { content: "↓"; }
+  .toc ul { columns: 1; }
+}
+
+/* Flows */
+details.flow { margin-top: 10px; border: 1.5px solid var(--silver); border-radius: 12px; background: var(--card); }
+details.flow summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; font-weight: 700; color: var(--head); }
+details.flow summary::-webkit-details-marker { display: none; }
+details.flow summary::after { content: "+"; margin-inline-start: auto; font-size: 1.3rem; line-height: 1; color: var(--accent); }
+details.flow[open] summary::after { content: "−"; }
+details.flow summary:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 12px; }
+.flow-sub { font-weight: 400; color: var(--muted); font-size: .85rem; }
+.steps { list-style: none; margin: 0; padding: 0 14px 8px; }
+.steps li { padding: 10px 0; border-top: 1px solid var(--ice); }
+.steps p { margin: 4px 0 0; }
+.step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stops .kicker, .files .kicker { display: inline; }
+.files code { direction: ltr; unicode-bidi: isolate; display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--ice); color: var(--head); font-size: .78rem; overflow-wrap: anywhere; }
+
+/* Live numbers, sources, rules */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.tile { text-align: center; padding: 14px 8px; border-radius: 12px; background: var(--ice); }
+.tile b { display: block; font-size: 1.9rem; line-height: 1.1; color: var(--head); }
+.tile span { font-size: .8rem; color: var(--muted); }
+.src, .rules { margin: 0; padding-inline-start: 20px; }
+.src li, .rules li { margin: 8px 0; }
+.src a { overflow-wrap: anywhere; }
+.arch-foot { padding: 4px 16px 32px; color: var(--muted); font-size: .78rem; }

@@ -1,0 +1,10 @@
+id,publisher,title,url,retrieved_on,checksum_sha256,local_path
+1,IESCO,Tariff Guide (SRO 279(I)/2026),https://www.iesco.com.pk/tariff-guide,2026-12-16,,data/raw/iesco/IESCO_tariff_guide_2026-02.pdf
+2,NEPRA,"Determination, IESCO revised annual rebasing (TRF-607 & TRF-608), 7 Jan 2026",https://nepra.org.pk/tariff/Tariff/DISCOs/Rebasing%20Decisions/TRF-607%20AND%20608%20IESCO%20MATTER%20OF%20REQUEST%20BY%20IESCO%20FOR%20DETERMINATION%20OF%20TARIFF%20OF%20REVISED%20ANNUAL%20REBASING%2007-01-2026%20246-53.PDF,2026-12-16,,data/raw/nepra/IESCO_rebasing_determination_2026-01-07.pdf
+3,NEPRA,"Determination, IESCO MYT supply tariff FY2023-24 to FY2027-28 (TRF-607), 14 Mar 2024",https://www.nepra.org.pk/tariff/Tariff/DISCOs/IESCO/2024/TRF-607%20DETERMINATION%20OF%20AUTHORITY%20MATTER%20BY%20IESCO%2014-03-2024%202460-64.PDF,,,
+4,NEPRA,"Determination, IESCO MYT distribution tariff FY2023-24 to FY2027-28 (TRF-608), 14 Mar 2024",https://www.nepra.org.pk/tariff/Tariff/DISCOs/IESCO/2024/TRF-608%20DETERMINATION%20OF%20AUTHORITY%20MATTER%20BY%20IESCO%2014-03-2024%202466-70.PDF,,,
+5,NEPRA,"IESCO MYT determination with indexation, FY2025-26 (TRF-607 & TRF-608), 23 Jun 2025",https://www.nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2025/23-06-2025/TRF-607%20&%20TRF-608%20IESCO%20MYT%20DETERMINATION%20FOR%20FY%202023-24%20TO%20FY%202027-28%2023-06-2025%209259-65.pdf,,,
+6,NEPRA (mirrored by K-Electric),FCA decision for ex-WAPDA DISCOs January 2026,https://ke.com.pk/wp-content/uploads/2026/03/FCA-Decision-XWDISCOs-Jan-26.pdf,,,
+7,NEPRA (mirrored by K-Electric),FCA decision for ex-WAPDA DISCOs July 2026,https://ke.com.pk/wp-content/uploads/2026/09/XWDISCOs-FCA-Decision-Jul-2026.pdf,,,
+8,NEPRA (mirrored by K-Electric),"QTA decision, 1st quarter CY2026, SRO 953(I)/2026",https://ke.com.pk/wp-content/uploads/2026/06/SRO-953I2026-Notification-regarding-1st-Quarter-CY-2026-XW-DISCOs-08.06.2026.pdf,,,
+9,NEPRA,"Decision TCD-01 (PESCO complaint), 5 Mar 2025, quoting the approved time-of-use peak hours",https://nepra.org.pk/consumer%20affairs/cad/Authority%20Decisions/,2026-12-16,,

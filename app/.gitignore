@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# OCR engine and language data are copied here by scripts/copy_ocr_assets.mjs (large, generated)
+public/ocr/

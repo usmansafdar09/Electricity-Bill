@@ -1,0 +1,20 @@
+category,slab,consumer_type,fixed_charge_rs_per_kw_month,fixed_charge_rs_per_consumer_month,variable_rs_per_kwh_regular_or_offpeak,variable_rs_per_kwh_peak,source_document,source_page,effective_note
+A-1 Residential,up to 50 units (Life Line),Protected,,,3.95,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,01-100 units (Life Line),Protected,,,7.74,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,001-100 units,Protected,200,,10.54,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,101-200 units,Protected,300,,13.01,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,1-100 units,Un-protected,275,,22.44,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,101-200 units,Un-protected,300,,28.91,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,201-300 units,Un-protected,350,,33.10,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,301-400 units,Un-protected,400,,36.46,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,401-500 units,Un-protected,500,,38.95,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,501-600 units,Un-protected,675,,40.22,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,601-700 units,Un-protected,675,,41.85,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,above 700 units,Un-protected,675,,47.20,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,sanctioned load 5 kW and above - time of use,All,675,,34.53,46.85,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-1 Residential,pre-paid residential,All,675,,42.12,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-2 Commercial,sanctioned load up to 5 kW,All,,1000,37.44,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-2 Commercial,sanctioned load 5 kW and above,All,1250,,39.76,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-2 Commercial,time of use,All,1250,,35.15,43.82,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-2 Commercial,electric vehicle charging station,All,,,23.57,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026
+A-2 Commercial,pre-paid commercial,All,1250,,42.38,,SRO 279(I)/2026 via IESCO Tariff Guide,1,Feb 2026

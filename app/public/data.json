@@ -1,0 +1,345 @@
+{
+ "components": [
+  {
+   "disco": "IESCO",
+   "category": "average_all_consumers",
+   "from": "2026-01-01",
+   "to": "2026-12-31",
+   "bucket": "capacity",
+   "rate": "14.3259",
+   "source": "2",
+   "page": "10"
+  },
+  {
+   "disco": "IESCO",
+   "category": "average_all_consumers",
+   "from": "2026-01-01",
+   "to": "2026-12-31",
+   "bucket": "energy",
+   "rate": "8.7861",
+   "source": "2",
+   "page": "10"
+  },
+  {
+   "disco": "IESCO",
+   "category": "average_all_consumers",
+   "from": "2026-01-01",
+   "to": "2026-12-31",
+   "bucket": "delivery",
+   "rate": "1.7993",
+   "source": "2",
+   "page": "10"
+  },
+  {
+   "disco": "IESCO",
+   "category": "average_all_consumers",
+   "from": "2026-01-01",
+   "to": "2026-12-31",
+   "bucket": "delivery",
+   "rate": "3.2867",
+   "source": "2",
+   "page": "10"
+  }
+ ],
+ "tariff": [
+  {
+   "category": "A-1 Residential",
+   "slab": "up to 50 units (Life Line)",
+   "consumerType": "Protected",
+   "rate": "3.95",
+   "peak": "",
+   "fixedPerKw": "",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "01-100 units (Life Line)",
+   "consumerType": "Protected",
+   "rate": "7.74",
+   "peak": "",
+   "fixedPerKw": "",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "001-100 units",
+   "consumerType": "Protected",
+   "rate": "10.54",
+   "peak": "",
+   "fixedPerKw": "200",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "101-200 units",
+   "consumerType": "Protected",
+   "rate": "13.01",
+   "peak": "",
+   "fixedPerKw": "300",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "1-100 units",
+   "consumerType": "Un-protected",
+   "rate": "22.44",
+   "peak": "",
+   "fixedPerKw": "275",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "101-200 units",
+   "consumerType": "Un-protected",
+   "rate": "28.91",
+   "peak": "",
+   "fixedPerKw": "300",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "201-300 units",
+   "consumerType": "Un-protected",
+   "rate": "33.10",
+   "peak": "",
+   "fixedPerKw": "350",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "301-400 units",
+   "consumerType": "Un-protected",
+   "rate": "36.46",
+   "peak": "",
+   "fixedPerKw": "400",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "401-500 units",
+   "consumerType": "Un-protected",
+   "rate": "38.95",
+   "peak": "",
+   "fixedPerKw": "500",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "501-600 units",
+   "consumerType": "Un-protected",
+   "rate": "40.22",
+   "peak": "",
+   "fixedPerKw": "675",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "601-700 units",
+   "consumerType": "Un-protected",
+   "rate": "41.85",
+   "peak": "",
+   "fixedPerKw": "675",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "above 700 units",
+   "consumerType": "Un-protected",
+   "rate": "47.20",
+   "peak": "",
+   "fixedPerKw": "675",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "sanctioned load 5 kW and above - time of use",
+   "consumerType": "All",
+   "rate": "34.53",
+   "peak": "46.85",
+   "fixedPerKw": "675",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-1 Residential",
+   "slab": "pre-paid residential",
+   "consumerType": "All",
+   "rate": "42.12",
+   "peak": "",
+   "fixedPerKw": "675",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-2 Commercial",
+   "slab": "sanctioned load up to 5 kW",
+   "consumerType": "All",
+   "rate": "37.44",
+   "peak": "",
+   "fixedPerKw": "",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-2 Commercial",
+   "slab": "sanctioned load 5 kW and above",
+   "consumerType": "All",
+   "rate": "39.76",
+   "peak": "",
+   "fixedPerKw": "1250",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-2 Commercial",
+   "slab": "time of use",
+   "consumerType": "All",
+   "rate": "35.15",
+   "peak": "43.82",
+   "fixedPerKw": "1250",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-2 Commercial",
+   "slab": "electric vehicle charging station",
+   "consumerType": "All",
+   "rate": "23.57",
+   "peak": "",
+   "fixedPerKw": "",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  },
+  {
+   "category": "A-2 Commercial",
+   "slab": "pre-paid commercial",
+   "consumerType": "All",
+   "rate": "42.38",
+   "peak": "",
+   "fixedPerKw": "1250",
+   "from": "2026-02-01",
+   "source": "1",
+   "page": "1"
+  }
+ ],
+ "peakHours": [
+  {
+   "season": "winter",
+   "months": "Dec-Feb",
+   "start": "17:00",
+   "end": "21:00",
+   "source": "9",
+   "caveat": "Read from OCR text of one NEPRA decision about PESCO; confirm on IESCO's own notice"
+  },
+  {
+   "season": "spring",
+   "months": "Mar-May",
+   "start": "18:00",
+   "end": "22:00",
+   "source": "9",
+   "caveat": "Read from OCR text of one NEPRA decision about PESCO; confirm on IESCO's own notice"
+  },
+  {
+   "season": "summer",
+   "months": "Jun-Aug",
+   "start": "19:00",
+   "end": "23:00",
+   "source": "9",
+   "caveat": "Read from OCR text of one NEPRA decision about PESCO; confirm on IESCO's own notice"
+  },
+  {
+   "season": "autumn",
+   "months": "Sep-Nov",
+   "start": "18:00",
+   "end": "22:00",
+   "source": "9",
+   "caveat": "Read from OCR text of one NEPRA decision about PESCO; confirm on IESCO's own notice"
+  }
+ ],
+ "sources": {
+  "1": {
+   "publisher": "IESCO",
+   "title": "Tariff Guide (SRO 279(I)/2026)",
+   "url": "https://www.iesco.com.pk/tariff-guide",
+   "retrieved": "2026-12-16"
+  },
+  "2": {
+   "publisher": "NEPRA",
+   "title": "Determination, IESCO revised annual rebasing (TRF-607 & TRF-608), 7 Jan 2026",
+   "url": "https://nepra.org.pk/tariff/Tariff/DISCOs/Rebasing%20Decisions/TRF-607%20AND%20608%20IESCO%20MATTER%20OF%20REQUEST%20BY%20IESCO%20FOR%20DETERMINATION%20OF%20TARIFF%20OF%20REVISED%20ANNUAL%20REBASING%2007-01-2026%20246-53.PDF",
+   "retrieved": "2026-12-16"
+  },
+  "3": {
+   "publisher": "NEPRA",
+   "title": "Determination, IESCO MYT supply tariff FY2023-24 to FY2027-28 (TRF-607), 14 Mar 2024",
+   "url": "https://www.nepra.org.pk/tariff/Tariff/DISCOs/IESCO/2024/TRF-607%20DETERMINATION%20OF%20AUTHORITY%20MATTER%20BY%20IESCO%2014-03-2024%202460-64.PDF",
+   "retrieved": ""
+  },
+  "4": {
+   "publisher": "NEPRA",
+   "title": "Determination, IESCO MYT distribution tariff FY2023-24 to FY2027-28 (TRF-608), 14 Mar 2024",
+   "url": "https://www.nepra.org.pk/tariff/Tariff/DISCOs/IESCO/2024/TRF-608%20DETERMINATION%20OF%20AUTHORITY%20MATTER%20BY%20IESCO%2014-03-2024%202466-70.PDF",
+   "retrieved": ""
+  },
+  "5": {
+   "publisher": "NEPRA",
+   "title": "IESCO MYT determination with indexation, FY2025-26 (TRF-607 & TRF-608), 23 Jun 2025",
+   "url": "https://www.nepra.org.pk/tariff/Tariff/Ex-WAPDA%20DISCOS/2025/23-06-2025/TRF-607%20&%20TRF-608%20IESCO%20MYT%20DETERMINATION%20FOR%20FY%202023-24%20TO%20FY%202027-28%2023-06-2025%209259-65.pdf",
+   "retrieved": ""
+  },
+  "6": {
+   "publisher": "NEPRA (mirrored by K-Electric)",
+   "title": "FCA decision for ex-WAPDA DISCOs January 2026",
+   "url": "https://ke.com.pk/wp-content/uploads/2026/03/FCA-Decision-XWDISCOs-Jan-26.pdf",
+   "retrieved": ""
+  },
+  "7": {
+   "publisher": "NEPRA (mirrored by K-Electric)",
+   "title": "FCA decision for ex-WAPDA DISCOs July 2026",
+   "url": "https://ke.com.pk/wp-content/uploads/2026/09/XWDISCOs-FCA-Decision-Jul-2026.pdf",
+   "retrieved": ""
+  },
+  "8": {
+   "publisher": "NEPRA (mirrored by K-Electric)",
+   "title": "QTA decision, 1st quarter CY2026, SRO 953(I)/2026",
+   "url": "https://ke.com.pk/wp-content/uploads/2026/06/SRO-953I2026-Notification-regarding-1st-Quarter-CY-2026-XW-DISCOs-08.06.2026.pdf",
+   "retrieved": ""
+  },
+  "9": {
+   "publisher": "NEPRA",
+   "title": "Decision TCD-01 (PESCO complaint), 5 Mar 2025, quoting the approved time-of-use peak hours",
+   "url": "https://nepra.org.pk/consumer%20affairs/cad/Authority%20Decisions/",
+   "retrieved": "2026-12-16"
+  }
+ }
+}
