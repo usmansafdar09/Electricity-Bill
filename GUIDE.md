@@ -177,7 +177,7 @@ The app is a snapshot: the rates are a file, and the file ages. The watchdog (`w
 
 **Alarm.** `notify.py` opens one GitHub issue per problem (labelled `watchdog`), adds a comment only if the detail changed, closes a health issue by itself when the check passes again, and leaves "something changed at the source" issues open for a person to review. An optional webhook posts a short message to Slack or Discord.
 
-**Schedule.** `watchdog.yml` runs four times a day and by hand; `ci.yml` runs the tests, the build and the smoke test on every push. Both live in `watchdog/workflows/` and must be copied to `.github/workflows/` for GitHub to run them.
+**Schedule.** `watchdog.yml` runs four times a day and by hand; `ci.yml` runs the tests, the build and the smoke test on every push. `deploy.yml` publishes to GitHub Pages and then smoke-tests the live site. All three live in `watchdog/workflows/` and must be copied to `.github/workflows/` for GitHub to run them.
 
 **Why from the outside.** The app promises that nothing leaves the phone, so there is no error reporting from users. A synthetic user finds breakage instead.
 

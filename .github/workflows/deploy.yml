@@ -1,0 +1,87 @@
+# Publishes the app to GitHub Pages every time main changes (and on demand).
+#
+#   test    ->  build the app, after the tests pass
+#   deploy  ->  publish app/dist to GitHub Pages
+#   verify  ->  open the LIVE site in a real browser (the watchdog smoke test) and
+#               raise a GitHub issue if anything is wrong
+#
+# One-time setup: Settings, Pages, "Build and deployment", Source: GitHub Actions.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Python tests (engine and watchdog)
+        run: python -m unittest discover -s tests
+
+      - name: App install
+        working-directory: app
+        run: npm install --no-audit --no-fund
+      - name: App type-check, tests and build
+        working-directory: app
+        run: |
+          npx tsc --noEmit
+          npm test
+          npm run build        # the prebuild step also copies the OCR engine into dist/ocr
+
+      - name: Package the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WATCHDOG_WEBHOOK_URL: ${{ secrets.WATCHDOG_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Browser for the smoke test
+        run: |
+          pip install -r watchdog/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Smoke test the live site
+        run: python -m watchdog.run --checks smoke --base-url "${{ needs.deploy.outputs.page_url }}" --label live --expect-sw-from-repo --notify github --fail-on critical

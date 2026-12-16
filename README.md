@@ -286,6 +286,17 @@ A scheduled check on the world and on the app. Full detail, the alert table and 
 python -m watchdog.run --checks health          # try it now
 ```
 
+## Deploy (GitHub Pages)
+
+The app is a static site, so GitHub Pages hosts it for free. `watchdog/workflows/deploy.yml` tests, builds and publishes it on every push to `main`, then opens the live site in a browser to check it.
+
+1. Copy the three files in `watchdog/workflows/` to `.github/workflows/` and push to GitHub.
+2. In the repository open **Settings, Pages**, and under **Build and deployment** set **Source** to **GitHub Actions**.
+3. Push to `main` (or run **Actions, Deploy to GitHub Pages, Run workflow**). The site appears at `https://<your-user>.github.io/<repo>/`.
+4. Add a repository variable `SITE_URL` with that address so the scheduled watchdog keeps testing the live site.
+
+Free Pages needs a public repository (private repositories need a paid plan). The raw bills folder is git-ignored, and everything else in the repository is published source and public documents.
+
 ## Layout
 
 | Path | Purpose |
@@ -307,7 +318,7 @@ python -m watchdog.run --checks health          # try it now
 | `app/src/share.ts`, `inputs.ts`, `theme.ts` | Share picture, amount and date input handling, the theme switch. |
 | `app/public/sw.js` | Offline cache, network-first so updated rates show at once. Bump its version when the app shell changes. |
 | `watchdog/` | The watchdog: `sources.json` (what to watch), `sources.py`, `health.py`, `smoke.py`, `notify.py`, `run.py`, `state/` (what has been seen), `README.md` (alerts and runbook). |
-| `watchdog/workflows/` | `ci.yml` (tests, build and smoke on every push) and `watchdog.yml` (scheduled watch, live check, alerts). **Copy both to `.github/workflows/`** so GitHub runs them. |
+| `watchdog/workflows/` | `ci.yml` (tests, build and smoke on every push), `watchdog.yml` (scheduled watch, live check, alerts) and `deploy.yml` (publish to GitHub Pages, then test the live site). **Copy all three to `.github/workflows/`** so GitHub runs them. |
 | `docs/landing.svg` | The animated banner at the top of this page (the same scene as the app's landing page). |
 | `GUIDE.md` | What we built and how it works, end to end. |
 | `DATA_REQUESTS.md` | What the data work needs from you. |

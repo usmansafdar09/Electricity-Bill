@@ -40,7 +40,7 @@ The first run on a new machine only **records a baseline** of what is on the sou
 
 ## Set it up (once)
 
-1. **Copy the two workflow files** from `watchdog/workflows/` (`ci.yml` and `watchdog.yml`) into a new folder `.github/workflows/` at the project root (the same level as `app/` and `watchdog/`). GitHub only runs workflows from that folder. Then push the repository to GitHub.
+1. **Copy the workflow files** from `watchdog/workflows/` (`ci.yml`, `watchdog.yml` and `deploy.yml`) into a new folder `.github/workflows/` at the project root (the same level as `app/` and `watchdog/`). GitHub only runs workflows from that folder. Then push the repository to GitHub.
 2. In the repository, open **Settings, Actions, General** and allow workflows to read and write (the watchdog saves `watchdog/state/` and opens issues).
 3. To watch the live site, add a repository **variable** (Settings, Secrets and variables, Actions, Variables) named `SITE_URL` with the address of the deployed app, for example `https://example.org/bill/`.
 4. Optional: add a **secret** named `WATCHDOG_WEBHOOK_URL` to also post to Slack or Discord.
