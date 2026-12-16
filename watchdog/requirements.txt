@@ -1,0 +1,2 @@
+# Only the browser smoke test needs this. Everything else is the standard library.
+playwright>=1.45

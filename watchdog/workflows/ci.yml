@@ -1,0 +1,44 @@
+# Runs on every push and pull request: the unit tests, the build, and a smoke
+# test that opens the built app in a real browser the way a user would.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Python tests (engine and watchdog)
+        run: python -m unittest discover -s tests
+
+      - name: App install
+        working-directory: app
+        run: npm install --no-audit --no-fund
+      - name: App type-check, tests and build
+        working-directory: app
+        run: |
+          npx tsc --noEmit
+          npm test
+          npm run build
+
+      - name: Browser for the smoke test
+        run: |
+          pip install -r watchdog/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Smoke test the build and check the data
+        run: python -m watchdog.run --checks health,smoke --serve app/dist --label build --fail-on critical

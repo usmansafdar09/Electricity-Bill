@@ -1,0 +1,55 @@
+{
+  "_about": "What the watchdog watches. Add a source here to watch another page. Types: tariff_page (a page holding the tariff table) and news (a page listing new notifications).",
+  "user_agent": "Mozilla/5.0 (compatible; bill-split-watchdog/1.0)",
+  "max_fail_runs": 3,
+  "sources": [
+    {
+      "id": "iesco-tariff-guide",
+      "name": "IESCO tariff guide",
+      "type": "tariff_page",
+      "url": "https://www.iesco.com.pk/tariff-guide",
+      "csv": "data/reference/iesco_retail_tariff_2026-02.csv",
+      "why": "The page prints the residential and commercial slab rates (SRO 279(I)/2026, Feb 2026). If a rate we ship is no longer printed, or any row changes, the retail rates changed."
+    },
+    {
+      "id": "nepra-news",
+      "name": "NEPRA news",
+      "type": "news",
+      "url": "https://www.nepra.org.pk/news.php",
+      "why": "NEPRA lists every new decision and notification here: determinations, rebasing, monthly fuel adjustments (FCA) and quarterly adjustments (QTA).",
+      "keywords": ["IESCO", "Islamabad Electric", "Ex-WAPDA", "XWDISCO", "XW-DISCO", "fuel charges", "periodic adjustment", "quarterly", "rebasing", "determination", "tariff", "time of use", "peak", "S.R.O", "SRO", "surcharge", "circular debt", "FCA", "QTA"],
+      "classify": [
+        {"pattern": "IESCO|Islamabad Electric|rebasing|determination|tariff guide|time of use|peak hour|surcharge|circular debt|rationali[sz]ation", "severity": "warn",
+         "hint": "Read it. A new IESCO determination or rebasing usually means new component rates (update tariff_component_iesco csv) and possibly new slab rates."},
+        {"pattern": "fuel charges|FCA|periodic adjustment|quarterly|QTA", "severity": "info",
+         "hint": "Monthly and quarterly adjustments are printed on the bill, so the app needs no change."}
+      ]
+    },
+    {
+      "id": "nepra-home",
+      "name": "NEPRA home page",
+      "type": "news",
+      "url": "https://www.nepra.org.pk/",
+      "why": "The home page shows the newest items first, so a notice may appear here a little before the news page.",
+      "keywords": ["IESCO", "Islamabad Electric", "Ex-WAPDA", "XWDISCO", "fuel charges", "rebasing", "determination", "tariff", "time of use", "S.R.O", "surcharge", "circular debt"],
+      "classify": [
+        {"pattern": "IESCO|Islamabad Electric|rebasing|determination|tariff|time of use|surcharge|circular debt", "severity": "warn",
+         "hint": "Read it. If it changes a rate or a rule we use, update the data and the tests."},
+        {"pattern": ".", "severity": "info", "hint": ""}
+      ]
+    },
+    {
+      "id": "iesco-news",
+      "name": "IESCO home page news",
+      "type": "news",
+      "url": "https://www.iesco.com.pk/",
+      "why": "IESCO posts its own notices (tariff changes, billing changes) on its home page.",
+      "keywords": ["tariff", "bill", "billing", "peak", "time of use", "surcharge", "notification", "S.R.O", "rates"],
+      "classify": [
+        {"pattern": "tariff|peak|time of use|surcharge|S\\.R\\.O|rates", "severity": "warn",
+         "hint": "Read it. If it changes tariffs or billing rules, update the data and the tests."},
+        {"pattern": ".", "severity": "info", "hint": ""}
+      ]
+    }
+  ]
+}

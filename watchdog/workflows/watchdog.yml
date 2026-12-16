@@ -1,0 +1,68 @@
+# The watchdog. Runs four times a day and can be started by hand.
+#
+#  1. Looks at IESCO's tariff guide and NEPRA's news pages for changes.
+#  2. Checks our own data: present, in step with the csv files, rates still valid.
+#  3. Builds the app fresh and drives it in a real browser (catches broken
+#     dependencies and broken builds even when nobody has pushed anything).
+#  4. If the repository variable SITE_URL is set, drives the LIVE site too.
+#
+# Problems become GitHub issues labelled "watchdog" (GitHub emails the people
+# who watch the repository). Set the secret WATCHDOG_WEBHOOK_URL to also post
+# to Slack, Discord or any webhook that accepts {"text": "..."}.
+name: Watchdog
+
+on:
+  schedule:
+    - cron: "23 3,9,15,21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # saves watchdog/state (what we have already seen)
+  issues: write     # opens and closes alerts
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WATCHDOG_WEBHOOK_URL: ${{ secrets.WATCHDOG_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build the app fresh
+        working-directory: app
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Browser for the smoke test
+        run: |
+          pip install -r watchdog/requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Sources, data health, and a smoke test of the fresh build
+        run: python -m watchdog.run --checks sources,health,smoke --serve app/dist --label build --notify github --fail-on critical
+
+      - name: Smoke test the live site
+        if: ${{ always() && vars.SITE_URL != '' }}
+        run: python -m watchdog.run --checks smoke --base-url "${{ vars.SITE_URL }}" --label live --expect-sw-from-repo --notify github --fail-on critical
+
+      - name: Save what the watchdog has seen
+        if: ${{ always() }}
+        run: |
+          git config user.name "bill-split-watchdog"
+          git config user.email "watchdog@users.noreply.github.com"
+          git add watchdog/state
+          if ! git diff --cached --quiet; then
+            git commit -m "watchdog: update state [skip ci]"
+            git push
+          fi
