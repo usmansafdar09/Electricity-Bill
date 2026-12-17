@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeParsed, parseBill, summarize } from "./billparse";
+import { mergeParsed, parseBill, chartMonths, parseBillPasses, summarize } from "./billparse";
 
 // Synthetic text shaped like the OCR output of the sample bill layout.
 // No names, addresses or ID numbers: those are never parsed.
@@ -201,5 +201,72 @@ describe("single versus multiple meter rows", () => {
   });
   it("warns when two meter rows are present but only one was read", () => {
     expect(parseBill(`SP 333333 1 41000 41250 250\n444444 1 ?? ?? ??\n` + TAIL).unitsPartial).toBe(true);
+  });
+});
+
+describe("amounts the photo lost", () => {
+  it("derives the missing amount from the bill's own sums", () => {
+    // Taxes line unreadable: net + FFCA + taxes = grand total gives it back.
+    const text = `Net Electricity Charges 83.64 % 10000\nTaxes ###\nCurrent Bill 11950\nTotal FFCA 600\nGrand Total 12550\n`;
+    const p = parseBill(text);
+    expect([p.cost, p.taxes, p.fpa, p.payable]).toEqual([10000, 1950, 600, 12550]);
+  });
+  it("uses the printed shares when only net and grand total were read", () => {
+    const text = `Net Electricity Charges 83.64 % 10000\nTaxes 16.36% ?\nCurrent Bill ??\nTotal FFCA ??\nGrand Total 12600\n`;
+    const p = parseBill(text);
+    expect(p.cost).toBe(10000);
+    expect(p.taxes).toBe(1956); // 10000 x 16.36 / 83.64, whole rupees
+    expect(p.fpa).toBe(644);
+    expect(p.payable).toBe(12600);
+  });
+});
+
+describe("camera misreads in the meter row", () => {
+  const TAIL = "Net Electricity Charges 84.74 % 5300\nTaxes 15.26 % 950\nCurrent Bill 6250\nGrand Total 6250\n";
+  it("reads 5 printed as s inside the readings", () => {
+    expect(parseBill(`SP 333333 ! s1000 s1250 250\n` + TAIL).units).toBe(250);
+  });
+  it("takes units from long readings when the printed units are garbled", () => {
+    expect(parseBill(`SP 333333 1 51000 51250 04\n` + TAIL).units).toBe(250);
+  });
+  it("leaves ordinary words alone", () => {
+    expect(parseBill(`Sobs ssss 1000 1250 250\n` + TAIL).units).toBe(250);
+  });
+});
+
+describe("parseBillPasses", () => {
+  const TAIL = "Net Electricity Charges 84.74 % 5300\nTaxes 15.26 % 950\nCurrent Bill 6250\nGrand Total 6250\n";
+  it("does not build a meter row out of two different passes", () => {
+    // Pass A ends with a stray "3"; pass B starts with 1 and then two readings that really are one row.
+    const a = "Total 3\n" + TAIL;
+    const b = `SP 333333 1 51000 51250 250\n` + TAIL;
+    expect(parseBillPasses([a, b]).units).toBe(250);
+  });
+  it("still finds amounts that only agree across passes", () => {
+    const a = "Net Electricity Charges 83.64 % 10000\nGrand Total 12550\n";
+    const b = "Taxes 16.36% 1950\nTotal FFCA 600\n";
+    const p = parseBillPasses([a, b]);
+    expect([p.cost, p.taxes, p.fpa, p.payable]).toEqual([10000, 1950, 600, 12550]);
+  });
+});
+
+describe("units chart for a two-tier meter bill", () => {
+  const hist = [["Jul26", 300], ["Aug26", 515], ["Sep26", 222], ["Oct26", 104]]
+    .map(([m, u]) => `${m} 0 ${u} 5000 5000`).join("\n");
+  const bill = (head: string) => `${head}\nREADING DATE 25 NOV 26 ISSUE DATE 26 NOV 26\nDUE DATE 02 DEC 26\nSP 333333 1 51000 51068 68\n444444 1 7000 7021 21\nNet Electricity Charges 83.64 % 5300\nTaxes 16.36 % 950\nCurrent Bill 6250\nGrand Total 6250\n` + hist;
+  it("finds the bill month from the issue date when the BILL MONTH box is unreadable", () => {
+    const p = parseBill(bill("BILL MONTH fr"));
+    expect(p.billMonth).toBe("2026-11");
+    expect(p.units).toBe(89);
+  });
+  it("draws this month's bar with both registers added", () => {
+    const p = parseBill(bill("BILL MONTH fr"));
+    const m = chartMonths(summarize(p));
+    expect(m.at(-1)).toEqual({ month: "2026-11", units: 89 });
+  });
+  it("replaces a history row for the same month with the bill's own total", () => {
+    const p = parseBill(bill("BILL MONTH NOV 26") + "\nNov26 0 21 900 900");
+    const m = chartMonths(summarize(p));
+    expect(m.filter((x) => x.month === "2026-11")).toEqual([{ month: "2026-11", units: 89 }]);
   });
 });

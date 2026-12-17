@@ -128,6 +128,19 @@ function labelledDate(text: string, label: string): string | undefined {
 }
 
 /**
+ * Inside a token that is otherwise digits, camera photos turn 5 into "s", 0 into "o", 8 into "B" and so on
+ * ("s7s62" for 57562). Only tokens made of digits and these look-alikes are changed, so words are left alone.
+ */
+function fixDigitLookalikes(line: string): string {
+  return line.replace(/[0-9A-Za-z]{4,}/g, (tok) => {
+    if (/[^0-9sSoOBgzZ]/.test(tok)) return tok;
+    const digits = (tok.match(/\d/g) ?? []).length;
+    if (digits < 2 || digits < tok.length - 2) return tok;
+    return tok.replace(/[sS]/g, "5").replace(/[oO]/g, "0").replace(/B/g, "8").replace(/g/g, "9").replace(/[zZ]/g, "2");
+  });
+}
+
+/**
  * A meter row whose UNITS cell was lost by OCR: "<meter no> <MF> <previous> <present>" on one line,
  * or the readings wrapped onto the next line as two plain numbers (the UNITS cell, when read,
  * must then agree). Returns units = (present - previous) x MF. The meter number itself is never kept.
@@ -145,6 +158,12 @@ function unitsFromReadings(line: string, next?: string): { units: number; key: s
   // Same line: the two readings and nothing else numeric after the MF.
   if (rest.length === 2 && onlyReadings(head[2]) && rest[1] > rest[0]) {
     return { units: (rest[1] - rest[0]) * mf, key: `${rest[0]}-${rest[1]}` };
+  }
+  // The printed UNITS cell may be garbled ("04" for 264) while both readings, which are at least four
+  // digits long, are clear. Surcharge columns are three digits, so they cannot match this.
+  const long = [...head[2].matchAll(/(?<![\d,.])\d{4,7}(?![\d,.])/g)].map((m) => Number(m[0]));
+  if (long.length === 2 && long[1] > long[0] && (long[1] - long[0]) * mf <= 3000) {
+    return { units: (long[1] - long[0]) * mf, key: `${long[0]}-${long[1]}` };
   }
   // Wrapped: the next line is just the two readings, and the printed units (if any) must match.
   const nx = next ? plain(next) : [];
@@ -165,7 +184,7 @@ function parseRegisters(text: string): number[] {
     // History rows ("Jul26 ...") and date rows also contain number runs; skip them.
     if (/\b[A-Za-z]{3}\s?\d{2}\b/.test(line)) continue;
     // Typical OCR slips inside a number: "2l" for 21, "O" for 0.
-    const fixed = line.replace(/(?<=\d)[lI](?!\w)/g, "1").replace(/(?<![A-Za-z])[lI](?=\d)/g, "1").replace(/(?<=\d)O|O(?=\d)/g, "0");
+    const fixed = fixDigitLookalikes(line.replace(/(?<=\d)[lI](?!\w)/g, "1").replace(/(?<![A-Za-z])[lI](?=\d)/g, "1").replace(/(?<=\d)O|O(?=\d)/g, "0"));
     const n = [...fixed.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
     // Phone photos often lose the UNITS cell but keep the readings, so units come from the readings.
     const bare = unitsFromReadings(fixed, rows[r + 1]);
@@ -210,30 +229,83 @@ function lineNumbers(text: string, label: string): number[] {
 }
 
 /**
- * The 2026 layout satisfies two sums: net + taxes = current bill, and
- * current bill + FFCA = grand total. OCR often misreads a digit or lets a printed
- * percentage stand in for an amount, so choose the candidates that satisfy both
- * sums. Returns undefined when no combination does, so the caller can fall back.
+ * Solve the 2026 layout's two sums: net + taxes = current bill, and current bill + FFCA = grand total.
+ * Each amount is a list of OCR candidates (or undefined when none was read). Returns the set that
+ * satisfies the sums, deriving at most one amount that the photo lost, or undefined.
+ * At least four of the five amounts must be read, and one of the two sums must be checked
+ * with all three of its numbers read, so a few garbled digits cannot produce an answer.
  */
+function solveSums(n?: number, t?: number, c?: number, f?: number, g?: number) {
+  const known = [n, t, c, f, g].filter((v) => v !== undefined).length;
+  if (known < 4) return undefined;
+  let verified = false;
+  if (n !== undefined && t !== undefined && c !== undefined) { if (Math.abs(n + t - c) >= 1.5) return undefined; verified = true; }
+  if (c !== undefined && f !== undefined && g !== undefined) { if (Math.abs(c + f - g) >= 1.5) return undefined; verified = true; }
+  // Without the current-bill line, net + taxes + FFCA = grand total is still a check on four numbers.
+  if (c === undefined && n !== undefined && t !== undefined && f !== undefined && g !== undefined) {
+    if (Math.abs(n + t + f - g) >= 1.5) return undefined;
+    verified = true;
+  }
+  if (!verified) return undefined;
+  if (c === undefined) c = n !== undefined && t !== undefined ? n + t : g! - f!;
+  if (t === undefined) t = c - n!;
+  if (n === undefined) n = c - t;
+  if (f === undefined) f = g! - c;
+  if (g === undefined) g = c + f;
+  if (n <= 0 || t < 0 || c <= 0 || f < 0 || g <= 0) return undefined;
+  const r = (v: number) => Math.round(v * 100) / 100;
+  return { net: r(n), taxes: r(t), current: r(c), ffca: r(f), grand: r(g), known };
+}
+
 function reconcileNewLayout(text: string) {
-  const net = lineNumbers(text, String.raw`net\s*electricity\s*charges`).filter((n) => n > 0);
-  const tax0 = lineNumbers(text, String.raw`(?<![A-Za-z])taxes\b`);
+  const net = lineNumbers(text, String.raw`net\s*electricity\s*charges`).filter((v) => v > 0);
+  const tax0 = lineNumbers(text, String.raw`(?<![A-Za-z])taxes\b`).filter((v) => v > 0);
   // A currency mark can be read as an extra leading digit ("£1,971" as 51971), so also try without it.
-  const tax = [...tax0, ...tax0.filter((n) => n >= 10000 && Number.isInteger(n)).map((n) => Number(String(n).slice(1)))];
-  const cur = lineNumbers(text, String.raw`current\s*bill`).filter((n) => n > 0);
+  const tax = [...tax0, ...tax0.filter((v) => v >= 10000 && Number.isInteger(v)).map((v) => Number(String(v).slice(1)))];
+  const cur = lineNumbers(text, String.raw`current\s*bill`).filter((v) => v > 0);
   const ffca = lineNumbers(text, String.raw`total\s*ffca`);
   const grand = [
     ...lineNumbers(text, String.raw`grand\s*total`),
     ...lineNumbers(text, String.raw`payable\s*within\s*due(?:\s*date)?`),
     ...lineNumbers(text, String.raw`due\s*date`),
-  ].filter((n) => n >= 100);
-  for (const c of cur)
-    for (const n of net)
-      for (const t of tax)
-        if (Math.abs(n + t - c) < 1.5)
-          for (const f of ffca.length ? ffca : [0])
-            for (const g of grand)
-              if (Math.abs(c + f - g) < 1.5) return { net: n, taxes: t, current: c, ffca: f, grand: g };
+  ].filter((v) => v >= 100);
+  const opt = (a: number[]) => [...new Set(a), undefined] as (number | undefined)[];
+  let best: ReturnType<typeof solveSums>;
+  // Candidates may be missing, so every list also allows "not read"; a line with no FFCA at all means none charged.
+  for (const n of opt(net)) for (const t of opt(tax)) for (const c of opt(cur))
+    for (const f of opt(ffca.length ? ffca : [0])) for (const g of opt(grand)) {
+      const sol = solveSums(n, t, c, f, g);
+      if (sol && (!best || sol.known > best.known)) best = sol;
+    }
+  if (best) return best;
+  // Last resort: the bill prints the net and tax shares ("83.64 %" and "16.36 %"). With the net amount
+  // and the grand total read, taxes follow from the shares and FFCA from what is left.
+  const p1 = percentOn(text, String.raw`net\s*electricity\s*charges`);
+  const p2 = percentOn(text, String.raw`(?<![A-Za-z])taxes\b`);
+  if (p1 && p2 && Math.abs(p1 + p2 - 100) < 0.2) {
+    type Sums = NonNullable<ReturnType<typeof solveSums>>;
+    let found: Sums | undefined;
+    for (const n of net) for (const g of grand) {
+      const t = Math.round((n * p2) / p1); // bills print whole rupees
+      const f = g - n - t;
+      if (f < -1.5 || f > g * 0.25) continue;
+      const agrees = tax.some((x) => Math.abs(x - t) < 2) || ffca.some((x) => Math.abs(x - f) < 2);
+      const cand = { net: n, taxes: t, current: n + t, ffca: Math.max(0, f), grand: g, known: 2 + (agrees ? 1 : 0) };
+      if (!found || cand.known > found.known) found = cand;
+    }
+    return found;
+  }
+  return undefined;
+}
+
+/** The percentage printed on a labelled line ("Net Electricity Charges 83.64 %"). */
+function percentOn(text: string, label: string): number | undefined {
+  for (const line of text.split("\n")) {
+    const m = new RegExp(label, "i").exec(line);
+    if (!m) continue;
+    const p = /(\d{1,2}\.\d{1,2})\s?(?:%|96)/.exec(line.slice(m.index + m[0].length));
+    if (p) return Number(p[1]);
+  }
   return undefined;
 }
 
@@ -322,6 +394,8 @@ export function parseBill(text: string): ParsedBill {
     // The 2023 lines that this layout does not have must not borrow numbers from elsewhere.
     for (const k of ["ed", "tv", "gst", "gstFpa", "edFpa", "qta", "surcharge", "totalFpa"] as const) delete bill[k];
   }
+  // The bill month's own box is often lost by OCR; the issue date falls in the same month.
+  if (!bill.billMonth && bill.issueDate) bill.billMonth = bill.issueDate.slice(0, 7);
   for (const k of Object.keys(bill) as (keyof ParsedBill)[]) if (bill[k] === undefined) delete bill[k];
   return bill;
 }
@@ -368,6 +442,20 @@ export function summarize(p: ParsedBill): BillSummary {
   return s;
 }
 
+/**
+ * The bars of the units chart: the bill's history plus this bill's month. This month's bar always
+ * carries the bill's own total units (both meter registers added), whatever the history table lists.
+ */
+export function chartMonths(s: Pick<BillSummary, "history" | "billMonth" | "units">): { month: string; units: number }[] {
+  const months = s.history.map((h) => ({ month: h.month, units: h.units }));
+  if (s.billMonth && s.units !== undefined && s.units > 0) {
+    const own = months.find((h) => h.month === s.billMonth);
+    if (own) own.units = s.units;
+    else months.push({ month: s.billMonth, units: s.units });
+  }
+  return months.sort((x, y) => x.month.localeCompare(y.month));
+}
+
 const CORE: (keyof ParsedBill)[] = ["cost", "payable", "units", "fpa", "qta", "taxes", "ed", "gst", "gstFpa", "edFpa", "tv", "surcharge"];
 
 /**
@@ -393,4 +481,17 @@ export function mergeParsed(list: ParsedBill[]): ParsedBill {
     delete out.unitsPartial;
   }
   return out;
+}
+
+/**
+ * Read all OCR passes of one photo. Each pass is parsed alone and the results merged. The passes joined
+ * into one text are parsed too, but only their amounts are used: the sums then have more candidates to
+ * agree on, while meter rows from different passes must never be mixed into one another.
+ */
+export function parseBillPasses(texts: string[]): ParsedBill {
+  const each = texts.map(parseBill);
+  if (texts.length < 2) return mergeParsed(each);
+  const joined = parseBill(texts.join("\n"));
+  for (const k of ["units", "registers", "unitsPartial", "peakUnits", "offPeakUnits"] as const) delete joined[k];
+  return mergeParsed([...each, joined]);
 }

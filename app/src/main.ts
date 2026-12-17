@@ -7,7 +7,7 @@ import {
   type ComponentRow, type ConsumerKind, type PeakWindow, type SlabCheck, type TouCheck, type SplitResult, type TariffRow,
 } from "./engine";
 import { formatAmountLive, parseAmount, validateAmount, type FieldError } from "./inputs";
-import { mergeParsed, parseBill, summarize, type BillSummary, type ParsedBill } from "./billparse";
+import { chartMonths, parseBillPasses, summarize, type BillSummary, type ParsedBill } from "./billparse";
 import { makeShareImage, shareOrDownload, type ShareImageData } from "./share";
 
 interface AppData {
@@ -569,11 +569,7 @@ function renderSummary() {
   // Month-by-month units: one bar per month with its number on top, the current bill's
   // month highlighted (added when the bill's own history table leaves it out) and a dashed
   // line at the average of the other months.
-  const months: { month: string; units: number }[] = s.history.map((h) => ({ month: h.month, units: h.units }));
-  if (s.billMonth && s.units !== undefined && s.units > 0 && !months.some((h) => h.month === s.billMonth)) {
-    months.push({ month: s.billMonth, units: s.units });
-  }
-  months.sort((x, y) => x.month.localeCompare(y.month));
+  const months = chartMonths(s);
   if (months.length >= 3) {
     const max = Math.max(...months.map((h) => h.units), 1);
     const chart = el("div", "hist");
@@ -776,7 +772,7 @@ photo.addEventListener("change", async () => {
       progressFill.style.width = `${Math.round(p * 100)}%`;
       progressText.textContent = t("upload.reading", { pct: Math.round(p * 100) });
     });
-    const parsed = mergeParsed(texts.map(parseBill)); // the recognised text is dropped after this line
+    const parsed = parseBillPasses(texts); // the recognised text is dropped after this line
     // Count only the amounts the split needs; dates and history alone are not enough.
     const core = ["cost", "payable", "units", "fpa", "qta", "taxes", "ed", "gst", "gstFpa", "edFpa", "tv", "surcharge"] as const;
     const found = core.filter((k) => parsed[k] !== undefined).length;
@@ -786,6 +782,7 @@ photo.addEventListener("change", async () => {
     renderSummary(); // hidden when there is nothing to say
     const needed = parsed.cost === undefined || parsed.payable === undefined;
     if (found < 4 || needed) say("upload.partial", true, { n: found });
+    else if (parsed.units === undefined) say("upload.noUnits", true);
     else say("upload.done");
     if (!wide() && !summaryEl.hidden) summaryEl.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch {

@@ -78,6 +78,12 @@ label { display: flex; justify-content: space-between; align-items: center; gap:
 label:first-of-type { border-top: 0; }
 input { width: 8.5em; padding: 10px 12px; border: 1.5px solid var(--silver); border-radius: 10px; font: inherit; text-align: right; background: var(--field); color: var(--ink); transition: border-color .15s, box-shadow .15s; }
 input[type=date] { text-align: left; width: 11em; }
+/* iOS Safari and some Android browsers give a date box its own minimum width and ignore width: 100%,
+   so it ran off the screen. Take away that native sizing and keep it inside its card. */
+input { min-width: 0; max-width: 100%; }
+input[type=date] { -webkit-appearance: none; appearance: none; display: block; min-height: 2.9em; line-height: 1.2; }
+input[type=date]::-webkit-date-and-time-value { text-align: left; min-width: 0; margin: 0; }
+html[dir="rtl"] input[type=date]::-webkit-date-and-time-value { text-align: right; }
 input:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(16,96,176,.15); }
 input::placeholder { color: var(--ph); }
 
