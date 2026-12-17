@@ -44,6 +44,19 @@ class HtmlTests(unittest.TestCase):
         lines = sources.html_lines("<script>var a=1</script><table><tr><td>1-100 units</td><td>22.44</td></tr></table><p>Hi</p>")
         self.assertEqual(lines, ["1-100 units | 22.44", "Hi"])
 
+    def test_paragraphs_breaks_and_divs_inside_cells_do_not_split_the_row(self):
+        # Word-pasted and CMS tables wrap each cell's text in <p>; the row must stay on one line.
+        html = ("<table><tr><td><p>i</p></td><td><p>Up to 50 Units</p><br><p>- Life Line</p></td>"
+                "<td><div><span>3.95</span></div></td></tr>"
+                "<tr><td><ul><li>ii</li></ul></td><td><p>01 - 100 Units - Life Line</p></td><td><p>7.74</p></td></tr></table><p>After</p>")
+        self.assertEqual(sources.html_lines(html),
+                         ["i | Up to 50 Units - Life Line | 3.95", "ii | 01 - 100 Units - Life Line | 7.74", "After"])
+        self.assertEqual(len(sources.tariff_lines(sources.html_lines(html))), 2)
+
+    def test_unclosed_cell_does_not_swallow_the_next_row(self):
+        lines = sources.html_lines("<table><tr><td><p>1-100 units<td>22.44</tr><tr><td>101-200 units<td>26.00</tr></table>")
+        self.assertEqual(lines, ["1-100 units | 22.44", "101-200 units | 26.00"])
+
 
 class TariffPageTests(unittest.TestCase):
     def test_first_run_is_a_quiet_baseline(self):
@@ -69,6 +82,32 @@ class TariffPageTests(unittest.TestCase):
         _, st = run_tariff(tariff_html(), {})
         f, _ = run_tariff(tariff_html(header="S.R.O No. 612 (I)/2026, July, 2026"), st)
         self.assertIn("src-t-sro", {x.key for x in f})
+
+    def test_paragraph_wrapped_cells_are_read_like_plain_ones(self):
+        html = tariff_html().replace("<td>", "<td><p>").replace("</td>", "</p></td>")
+        f, st = run_tariff(html, {})
+        self.assertEqual(f, [])
+        self.assertTrue(st["rows"])
+
+    def test_first_readable_run_after_unreadable_ones_is_a_baseline_not_a_change(self):
+        f, st = run_tariff("<html><body>Page moved</body></html>", {})
+        self.assertEqual(st["rows"], [])
+        f, st = run_tariff(tariff_html(), st)
+        self.assertEqual(f, [])
+        self.assertTrue(st["rows"])
+
+    def test_rates_still_checked_when_rows_cannot_be_read(self):
+        # Every cell on its own line (no table): no rows, but the rates are on the page.
+        rates = [r for _, r in sources.csv_rates(ROOT / "data/reference/iesco_retail_tariff_2026-02.csv")]
+        _, st = run_tariff(tariff_html(), {})
+        flat = "<html><body>" + "".join(f"<div>{r}</div>" for r in rates) + "</body></html>"
+        f, st2 = run_tariff(flat, st)
+        self.assertEqual([x.key for x in f], ["src-t-structure"])      # structure only: all rates present
+        self.assertIn("rate-like number", f[0].detail)                  # says what it saw
+        self.assertEqual(st2["rows"], st["rows"])                       # last good rows kept
+        changed = flat.replace(f"<div>{rates[4]}</div>", "<div>99.99</div>")
+        f, _ = run_tariff(changed, st)
+        self.assertIn("src-t-rates", {x.key for x in f})                # a changed rate is still caught
 
     def test_no_table_is_reported_and_state_is_kept(self):
         _, st = run_tariff(tariff_html(), {})

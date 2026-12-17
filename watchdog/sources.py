@@ -39,20 +39,36 @@ class _Text(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.out: list[str] = []
         self.skip = 0
+        self.cell = 0  # how many <td>/<th> are open right now
+
+    def _break(self, tag):
+        # Inside a table cell a <p>, <div>, <br> or <li> must NOT split the row:
+        # CMS and Word-pasted tables often wrap every cell's text in <p>, which would
+        # otherwise put the slab label and its rate on different lines.
+        if self.cell and tag not in ("tr", "table", "thead", "tbody"):
+            self.out.append(" ")
+        else:
+            self.out.append("\n")
 
     def handle_starttag(self, tag, attrs):
         if tag in _SKIP:
             self.skip += 1
         elif tag in ("td", "th"):
+            self.cell += 1
             self.out.append(_CELL)
         elif tag in _BLOCK:
-            self.out.append("\n")
+            self._break(tag)
 
     def handle_endtag(self, tag):
         if tag in _SKIP:
             self.skip = max(0, self.skip - 1)
-        elif tag in _BLOCK:
+        elif tag in ("td", "th"):
+            self.cell = max(0, self.cell - 1)
+        elif tag == "tr":
+            self.cell = 0  # a row always ends the line, even if a cell was left unclosed
             self.out.append("\n")
+        elif tag in _BLOCK:
+            self._break(tag)
 
     def handle_data(self, data):
         if not self.skip:
@@ -111,17 +127,24 @@ def check_tariff_page(src: dict, lines: list[str], state: dict, root: Path = ROO
     header = sro.group(0).strip() if sro else None
     new = {"rows": rows, "header": header, "baselined": True}
 
+    on_page = {m.replace(",", "") for m in _MONEY.findall(page_text)}
     if not rows:
+        # Say what the checker saw, so the next step is obvious without re-running anything.
+        seen = (f"The checker read {len(lines)} text line(s) from the page and found {len(on_page)} distinct "
+                f"rate-like number(s). First lines: " + " / ".join(l[:60] for l in lines[:4]))[:600]
         findings.append(Finding(
             f"src-{sid}-structure", "warn", f"{src.get('name', sid)}: no tariff table found",
-            "The page loaded but no tariff rows were recognised. The page may have been redesigned, or the guide moved.",
+            "The page loaded but no tariff rows were recognised. The page may have been redesigned, or the guide moved.\n" + seen,
             f"Open {src['url']} and check where the tariff guide is now. Then update watchdog/sources.json if needed.",
             auto_close=True,
         ))
-        return findings, {**state, **new, "rows": state.get("rows", []), "header": state.get("header")}
+        if len(on_page) < 5:
+            return findings, {**state, **new, "rows": state.get("rows", []), "header": state.get("header")}
+        # The rates are printed but not in rows we can read: still check ours against them,
+        # but keep the last good rows so the change detector is not reset.
+        new = {**new, "rows": state.get("rows", []), "header": state.get("header")}
 
     # 1. Is every rate we ship still printed on the page?
-    on_page = {m.replace(",", "") for m in _MONEY.findall(page_text)}
     missing = [(label, rate) for label, rate in csv_rates(root / src["csv"]) if rate not in on_page]
     if missing:
         shown = "\n".join(f"- {label}: Rs {rate}" for label, rate in missing[:12])
@@ -135,9 +158,10 @@ def check_tariff_page(src: dict, lines: list[str], state: dict, root: Path = ROO
         ))
 
     # 2. Did anything in the tariff rows change since the last run?
-    if state.get("baselined"):
+    if rows and state.get("baselined"):
         old = state.get("rows", [])
-        if _h("\n".join(old)) != _h("\n".join(rows)):
+        # An empty old list means the table could not be read last time: treat this run as the baseline.
+        if old and _h("\n".join(old)) != _h("\n".join(rows)):
             diff = [d for d in difflib.unified_diff(old, rows, lineterm="", n=0) if d[:1] in "+-" and d[:3] not in ("+++", "---")]
             findings.append(Finding(
                 f"src-{sid}-changed", "warn", f"{src.get('name', sid)}: tariff table changed",
