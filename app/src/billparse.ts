@@ -421,6 +421,8 @@ export function parseBill(text: string): ParsedBill {
     if (tiers.first !== undefined && bill.payable !== undefined && !(tiers.first > bill.payable && tiers.first < bill.payable * 1.5)) {
       tiers.first = undefined; tiers.second = undefined;
     }
+    // A label match such as "after due date 07-DEC" can leave a stray small number; it must be a plausible amount too.
+    if (bill.payableAfter !== undefined && bill.payable !== undefined && !(bill.payableAfter > bill.payable && bill.payableAfter < bill.payable * 1.5)) delete bill.payableAfter;
     if (tiers.first !== undefined) {
       bill.payableAfter = tiers.first;
       bill.payableAfterLate = tiers.second;
@@ -550,6 +552,21 @@ export function mergeParsed(list: ParsedBill[]): ParsedBill {
       if (out[k] === undefined) (out as unknown as Record<string, unknown>)[k] = p[k];
     }
     out.history = unionHistory(out.history, p.history);
+  }
+  // Late amounts: on the bills seen so far the second late surcharge is double the first, so the two
+  // amounts must agree with the amount due ("7298" read for 7,205 does not). Take the pass whose pair
+  // agrees with the final amount due; if none does, show no late amounts rather than a wrong one.
+  if (out.payable !== undefined && (out.payableAfter !== undefined || list.some((p) => p.payableAfter !== undefined))) {
+    const due = out.payable;
+    const agrees = (f: number, g: number) => f > due && Math.abs(f - (due + (g - due) / 2)) <= 3;
+    const pair = list.find((p) => p.payableAfter !== undefined && p.payableAfterLate !== undefined && agrees(p.payableAfter, p.payableAfterLate));
+    if (pair) {
+      out.payableAfter = pair.payableAfter; out.payableAfterLate = pair.payableAfterLate;
+      out.lateSurcharge = pair.payableAfter! - due;
+      out.lateUntil = pair.lateUntil ?? out.lateUntil;
+    } else if (out.payableAfter !== undefined && out.payableAfterLate !== undefined) {
+      delete out.payableAfter; delete out.payableAfterLate; delete out.lateSurcharge;
+    }
   }
   // The doubt about a missing second register belongs to the pass that supplied the units; if another
   // pass read the same units without that doubt, it does not stand.

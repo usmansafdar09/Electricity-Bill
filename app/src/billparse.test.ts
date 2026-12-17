@@ -310,8 +310,8 @@ describe("history table and late amounts from a real-photo layout", () => {
   });
   const NET = "Net Electricity Charges 83.64 % 10000\nTaxes 16.36 % 1956\nCurrent Bill 11956\nTotal FFCA 600\nGrand Total 12556\n";
   it("reads the late amounts printed on the row below their dates", () => {
-    const p = parseBill(NET + "PAYABLE AFTER DUE DATE   Till 07-DEC-26   After 07-DEC-26\n   13,100   13,600\n");
-    expect([p.payableAfter, p.payableAfterLate, p.lateSurcharge]).toEqual([13100, 13600, 544]);
+    const p = parseBill(NET + "PAYABLE AFTER DUE DATE   Till 07-DEC-26   After 07-DEC-26\n   13,078   13,600\n");
+    expect([p.payableAfter, p.payableAfterLate, p.lateSurcharge]).toEqual([13078, 13600, 522]);
   });
   it("ignores late amounts that are not above the amount due", () => {
     const p = parseBill(NET + "Till 07-DEC-26   After 07-DEC-26\n   1,100   1,600\n");
@@ -327,5 +327,20 @@ describe("history table and late amounts from a real-photo layout", () => {
     const p = parseBillPasses([doubtful, clean]);
     expect(p.units).toBe(250);
     expect(p.unitsPartial).toBeUndefined();
+  });
+  it("drops late amounts whose two tiers disagree (one misread), so another pass can supply them", () => {
+    const bad = parseBillPasses([NET + "Till 07-DEC-26 12,700 After 07-DEC-26 13,100\n"]);
+    expect(bad.payableAfter).toBeUndefined();
+    const good = parseBillPasses([NET + "Till 07-DEC-26 12,828 After 07-DEC-26 13,100\n"]);
+    expect([good.payableAfter, good.payableAfterLate]).toEqual([12828, 13100]);
+    expect(parseBillPasses([NET + "Till 07-DEC-26 12,700 After 07-DEC-26 13,100\n", NET + "Till 07-DEC-26 12,828 After 07-DEC-26 13,100\n"]).payableAfter).toBe(12828);
+  });
+  it("takes the late amounts from the pass that agrees with the final amount due", () => {
+    // Pass A has the right due amount but a misread late amount; pass B has the right late amounts
+    // but misread the due amount. The merge keeps the amount due from A and the late pair from B.
+    const A = NET + "Till 07-DEC-26 12,700 After 07-DEC-26 13,100\n";
+    const B = NET.replace("Grand Total 12556", "Grand Total 11956") + "Till 07-DEC-26 12,828 After 07-DEC-26 13,100\n";
+    const p = parseBillPasses([A, B]);
+    expect([p.payable, p.payableAfter, p.payableAfterLate, p.lateSurcharge]).toEqual([12556, 12828, 13100, 272]);
   });
 });

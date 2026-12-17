@@ -180,9 +180,17 @@ export async function readBillText(
         await worker.setParameters({ tessedit_pageseg_mode: s.psm as never, preserve_interword_spaces: "1" });
         psm = s.psm;
       }
-      const { data } = await worker.recognize(copyOf(s.copy), {}, { blocks: true });
-      texts.push(s.psm === "11" ? linesFromWords(((data as unknown as { words?: OcrWord[] }).words) ?? []) : data.text);
-      if (enough(texts)) break;
+      try {
+        const { data } = await worker.recognize(copyOf(s.copy), {}, { blocks: true });
+        texts.push(s.psm === "11" ? linesFromWords(((data as unknown as { words?: OcrWord[] }).words) ?? []) : data.text);
+      } catch (err) {
+        // An extra pass that fails (memory on an older phone, say) must not throw away what was already read.
+        if (texts.length > 0) break;
+        throw err;
+      }
+      // Never stop before the two base readings (thresholded and plain) are both in: the table of past months
+      // and the late-payment amounts are often read by only one of them.
+      if (texts.length >= 2 && enough(texts)) break;
     }
     return texts; // one text per pass; each is parsed on its own and the results are merged
   } finally {
