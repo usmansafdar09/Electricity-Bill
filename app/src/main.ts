@@ -584,12 +584,16 @@ function renderSummary() {
     const plot = el("div", "hist-plot");
     plot.setAttribute("aria-hidden", "true");
     const bars = el("div", "hist-bars"); // bars and the average line share this box, so % heights agree
+    // Two bars can share a month name (Nov last year and Nov now); add the year to those.
+    const shortOf = (mo: string) => fmtMonth(mo, "short");
+    const dup = new Set(months.map((h) => shortOf(h.month)).filter((v, i, a) => a.indexOf(v) !== i));
+    const labelOf = (mo: string) => (dup.has(shortOf(mo)) ? `${shortOf(mo)}\n'${mo.slice(2, 4)}` : shortOf(mo));
     for (const h of months) {
       const col = el("div", h.month === s.billMonth ? "hist-col now" : "hist-col");
       const bar = el("div", "hist-bar");
       bar.style.height = `${Math.max(2, (h.units / max) * 100)}%`;
       bar.append(el("span", "hist-val", String(h.units)));
-      col.append(bar, el("span", "hist-month", fmtMonth(h.month, "short")));
+      col.append(bar, el("span", "hist-month", labelOf(h.month)));
       bars.append(col);
     }
     if (s.avgUnits !== undefined) {

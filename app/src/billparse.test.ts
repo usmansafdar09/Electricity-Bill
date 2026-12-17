@@ -155,3 +155,51 @@ describe("mergeParsed, cumulative units", () => {
     expect(m.unitsPartial).toBeUndefined();
   });
 });
+
+describe("meter row read from a phone photo", () => {
+  // Synthetic numbers only. Real photos lose the UNITS cell or wrap the readings onto the next line.
+  const BASE = `
+BILL MONTH NOV 26
+Total Electricity Charges 5300 Arrears 0
+Net Electricity Charges 84.74 % 5300 Adjustments 0
+Taxes 15.26 % 950 W.E Credit 0
+Current Bill 6250 Lock Open Credit 0
+Total FFCA 600
+Grand Total 6850
+`;
+  it("takes units from the readings when the UNITS cell is lost", () => {
+    const text = `METER NO MF PREVIOUS READING PRESENT READING UNITS\nSP 333333 | 1 | 41000 iad Co 41250 x as oo\n` + BASE;
+    expect(parseBill(text).units).toBe(250);
+  });
+  it("uses the wrapped readings when the printed units agree", () => {
+    const text = `METER NO MF PREVIOUS READING PRESENT READING UNITS\nSP333333 1 pa © 250 SURCHARGE 500 1,000\n41000 41250\n` + BASE;
+    expect(parseBill(text).units).toBe(250);
+  });
+  it("applies the multiplying factor", () => {
+    expect(parseBill(`SP 333333 10 41000 41025\n` + BASE).units).toBe(250);
+  });
+  it("does not invent units from the surcharge columns", () => {
+    const text = `METER NO MF PREVIOUS READING PRESENT READING UNITS\nSP333333 1 pa © 250 SURCHARGE 500 1,000\n` + BASE;
+    expect(parseBill(text).units).toBeUndefined(); // 250 alone is not confirmed by readings
+  });
+  it("still reads a normal row once, even when two passes are joined", () => {
+    const row = `SP 333333 1 41000 41250 250\n`;
+    expect(parseBill(row + BASE + row).registers).toEqual([250]);
+  });
+  it("recovers taxes when a currency mark is read as a leading digit", () => {
+    const text = `Net Electricity Charges 83.64 % 10000\nTaxes 16.36% £51950\nCurrent Bill 11950\nTotal FFCA 600\nGrand Total 12550\n`;
+    const p = parseBill(text);
+    expect(p.taxes).toBe(1950);
+    expect(p.payable).toBe(12550);
+  });
+});
+
+describe("single versus multiple meter rows", () => {
+  const TAIL = "Net Electricity Charges 84.74 % 5300\nTaxes 15.26 % 950\nCurrent Bill 6250\nGrand Total 6250\n";
+  it("does not warn about missing registers on a one-meter bill", () => {
+    expect(parseBill(`SP 333333 1 41000 41250 250\n` + TAIL).unitsPartial).toBeUndefined();
+  });
+  it("warns when two meter rows are present but only one was read", () => {
+    expect(parseBill(`SP 333333 1 41000 41250 250\n444444 1 ?? ?? ??\n` + TAIL).unitsPartial).toBe(true);
+  });
+});

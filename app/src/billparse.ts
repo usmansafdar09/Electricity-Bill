@@ -127,16 +127,49 @@ function labelledDate(text: string, label: string): string | undefined {
   return `${2000 + Number(m[3])}-${pad(monthIndex(m[2]) + 1)}-${pad(Number(m[1]))}`;
 }
 
+/**
+ * A meter row whose UNITS cell was lost by OCR: "<meter no> <MF> <previous> <present>" on one line,
+ * or the readings wrapped onto the next line as two plain numbers (the UNITS cell, when read,
+ * must then agree). Returns units = (present - previous) x MF. The meter number itself is never kept.
+ */
+function unitsFromReadings(line: string, next?: string): { units: number; key: string } | undefined {
+  const head = /(?:^|\s)(?:[A-Za-z]{1,3}[-\s]?)?\d{6,}\s*[|!]?\s*(\d{1,4})(?=\s|[|!]|$)(.*)$/.exec(line);
+  if (!head) return undefined;
+  const mf = Number(head[1]);
+  if (mf < 1 || mf > 1000) return undefined;
+  const re = /(?<![\d,.])\d{3,7}(?![\d,.])/g;
+  const plain = (s: string) => [...s.matchAll(re)].map((m) => Number(m[0]));
+  // True when the text holds nothing numeric besides those plain numbers (OCR noise letters are fine).
+  const onlyReadings = (s: string) => !/\d/.test(s.replace(re, ""));
+  const rest = plain(head[2]);
+  // Same line: the two readings and nothing else numeric after the MF.
+  if (rest.length === 2 && onlyReadings(head[2]) && rest[1] > rest[0]) {
+    return { units: (rest[1] - rest[0]) * mf, key: `${rest[0]}-${rest[1]}` };
+  }
+  // Wrapped: the next line is just the two readings, and the printed units (if any) must match.
+  const nx = next ? plain(next) : [];
+  if (nx.length === 2 && onlyReadings(next!) && nx[1] > nx[0]) {
+    const u = (nx[1] - nx[0]) * mf;
+    if (rest.includes(u)) return { units: u, key: `${nx[0]}-${nx[1]}` };
+  }
+  return undefined;
+}
+
 /** Meter table rows: [MF] previous present units, where units = (present - previous) x MF. */
 function parseRegisters(text: string): number[] {
   const out: number[] = [];
   const seenRows = new Set<string>();
-  for (const line of text.split("\n")) {
+  const rows = text.split("\n");
+  for (let r = 0; r < rows.length; r++) {
+    const line = rows[r];
     // History rows ("Jul26 ...") and date rows also contain number runs; skip them.
     if (/\b[A-Za-z]{3}\s?\d{2}\b/.test(line)) continue;
     // Typical OCR slips inside a number: "2l" for 21, "O" for 0.
     const fixed = line.replace(/(?<=\d)[lI](?!\w)/g, "1").replace(/(?<![A-Za-z])[lI](?=\d)/g, "1").replace(/(?<=\d)O|O(?=\d)/g, "0");
     const n = [...fixed.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+    // Phone photos often lose the UNITS cell but keep the readings, so units come from the readings.
+    const bare = unitsFromReadings(fixed, rows[r + 1]);
+    if (bare !== undefined) { if (!seenRows.has(`b${bare.key}`)) { seenRows.add(`b${bare.key}`); out.push(bare.units); } continue; }
     for (let i = 0; i + 2 < n.length; i++) {
       const [a, b, u] = [n[i], n[i + 1], n[i + 2]];
       if (b > a && u > 0 && u === b - a) { if (!seenRows.has(`${a}-${b}`)) { seenRows.add(`${a}-${b}`); out.push(u); } break; } // multiplying factor 1
@@ -184,7 +217,9 @@ function lineNumbers(text: string, label: string): number[] {
  */
 function reconcileNewLayout(text: string) {
   const net = lineNumbers(text, String.raw`net\s*electricity\s*charges`).filter((n) => n > 0);
-  const tax = lineNumbers(text, String.raw`(?<![A-Za-z])taxes\b`);
+  const tax0 = lineNumbers(text, String.raw`(?<![A-Za-z])taxes\b`);
+  // A currency mark can be read as an extra leading digit ("£1,971" as 51971), so also try without it.
+  const tax = [...tax0, ...tax0.filter((n) => n >= 10000 && Number.isInteger(n)).map((n) => Number(String(n).slice(1)))];
   const cur = lineNumbers(text, String.raw`current\s*bill`).filter((n) => n > 0);
   const ffca = lineNumbers(text, String.raw`total\s*ffca`);
   const grand = [
@@ -247,7 +282,10 @@ export function parseBill(text: string): ParsedBill {
     const other = parts.reduce<number>((a, b) => a + (b ?? 0), 0);
     if (other !== 0) bill.other = other;
     const regs = parseRegisters(text);
-    if (regs.length === 1) bill.unitsPartial = true;
+    // One register read is only doubtful when the table shows more than one meter row
+    // (or none could be recognised); a single-meter bill is complete as read.
+    const meterRows = text.split("\n").filter((l) => /^\W*(?:[A-Za-z]{1,3}[-\s]?)?\d{6,}\s*[|!]?\s*\d{1,4}(?:\s|[|!]|$)/.test(l)).length;
+    if (regs.length === 1 && meterRows !== 1) bill.unitsPartial = true;
     if (regs.length) {
       bill.registers = regs;
       bill.units = regs.reduce((a, b) => a + b, 0);

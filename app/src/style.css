@@ -81,7 +81,7 @@ input[type=date] { text-align: left; width: 11em; }
 input:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(16,96,176,.15); }
 input::placeholder { color: var(--ph); }
 
-.row { display: flex; gap: 10px; position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 70%, transparent); }
+.row { display: flex; gap: 10px; position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -12px 12px -4px var(--bg); }
 button { flex: 1; padding: 14px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; transition: transform .1s, box-shadow .15s; }
 button[type=submit] { background: linear-gradient(135deg, var(--blue), var(--navy)); color: #fff; box-shadow: 0 6px 16px rgba(16,96,176,.35); flex: 2; }
 button.secondary { background: var(--field); color: var(--accent); border: 1.5px solid var(--silver); }
@@ -249,13 +249,13 @@ details.help p { margin: 6px 0 0; color: var(--ink); }
 .plain .big { font-size: 1.05rem; font-weight: 600; }
 /* Units per month: value above each bar, month name below the baseline. */
 .hist { margin-top: 12px; }
-.hist-plot { padding-top: 22px; margin-bottom: 24px; }
+.hist-plot { padding-top: 22px; margin-bottom: 36px; }
 .hist-bars { position: relative; display: flex; gap: 6px; height: 130px; border-bottom: 1.5px solid var(--silver); }
 .hist-col { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
 .hist-bar { position: relative; background: var(--c-delivery); border-radius: 6px 6px 0 0; margin-bottom: 0; }
 .hist-col.now .hist-bar { background: var(--c-capacity); }
 .hist-val { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); z-index: 1; padding: 0 4px 1px; border-radius: 4px; background: var(--card); font-size: .78rem; font-weight: 700; color: var(--ink); }
-.hist-month { position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: .72rem; color: var(--muted); padding-top: 4px; white-space: nowrap; }
+.hist-month { position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: .72rem; color: var(--muted); padding-top: 4px; white-space: pre-line; line-height: 1.15; }
 .hist-col.now .hist-month { color: var(--ink); font-weight: 700; }
 .hist-avg { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--c-adjustments); pointer-events: none; }
 .hist-note { margin: 28px 0 0; font-size: .8rem; color: var(--muted); }
