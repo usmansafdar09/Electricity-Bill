@@ -4,6 +4,11 @@
 
 # Where did my electricity bill go?
 
+<p align="center">
+  <a href="https://usmansafdar09.github.io/Electricity-Bill/"><b>Open the live app: usmansafdar09.github.io/Electricity-Bill</b></a><br>
+  <sub>Works on a phone or computer, in English and Urdu. Nothing you enter or photograph leaves your device.</sub>
+</p>
+
 A free Urdu and English calculator that splits one household electricity bill into **capacity, energy, delivery, adjustments, taxes and the circular-debt surcharge**. It covers **IESCO only**. It is an independent tool, not an official IESCO app. The full problem statement and scope live in the project doc, and the long, step-by-step version of this page is [`GUIDE.md`](GUIDE.md).
 
 > **The one idea to keep in mind.** Adjustments, taxes and the surcharge are *printed* on your bill, so they are exact. Capacity, energy and delivery are *not* printed: they are an **estimate** made by splitting the "cost of electricity" with NEPRA's average shares for IESCO. The app says this on screen, with a source for every number.
@@ -292,7 +297,7 @@ The app is a static site, so GitHub Pages hosts it for free. `watchdog/workflows
 
 1. Copy the three files in `watchdog/workflows/` to `.github/workflows/` and push to GitHub.
 2. In the repository open **Settings, Pages**, and under **Build and deployment** set **Source** to **GitHub Actions**.
-3. Push to `main` (or run **Actions, Deploy to GitHub Pages, Run workflow**). The site appears at `https://<your-user>.github.io/<repo>/`.
+3. Push to `main` (or run **Actions, Deploy to GitHub Pages, Run workflow**). The site appears at <https://usmansafdar09.github.io/Electricity-Bill/>.
 4. Add a repository variable `SITE_URL` with that address so the scheduled watchdog keeps testing the live site.
 
 Free Pages needs a public repository (private repositories need a paid plan). The raw bills folder is git-ignored, and everything else in the repository is published source and public documents.
