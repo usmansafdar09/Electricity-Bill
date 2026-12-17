@@ -1,7 +1,7 @@
 // Network-first service worker: always try the network so updates show at once,
 // and fall back to the cache so the app and its rates still work offline.
 // Bump CACHE when the shell changes so old copies are dropped.
-const CACHE = "bill-split-v36";
+const CACHE = "bill-split-v37";
 const SHELL = ["./", "./architecture.html", "./data.json", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {

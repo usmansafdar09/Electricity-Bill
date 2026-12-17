@@ -61,6 +61,7 @@ What the app (IESCO only, December 2026) still needs, in priority order. P0 bloc
 ## Suggested order
 
 0. **Before 31 Dec 2026:** add the next NEPRA component rates (item 10); the watchdog raises this alert.
+0a. **Tariff guide check, 18 Dec 2026:** IESCO's tariff guide still cites SRO 279(I)/2026 (Feb 2026); no newer SRO found, so the stale-tariff alert was closed by hand. NEPRA's CY2027 IESCO decision was not yet published (rebasing is due from 1 Jan 2027; last year's decision came on 7 Jan). Recheck when the CY2027 rebasing is notified.
 1. Item 1 (real bills). Items 2, 4, 5 and 8 are built and need checking against those bills; item 26 (confirm peak hours) is quick.
 2. Items 3 and 6 (expert review, estimate labelling).
 3. Items 8, 9, 10 and 11 (remaining bill lines, adjustment check, refresh routine, sources on every file).

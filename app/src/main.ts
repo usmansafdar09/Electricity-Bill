@@ -7,7 +7,7 @@ import {
   type ComponentRow, type ConsumerKind, type PeakWindow, type SlabCheck, type TouCheck, type SplitResult, type TariffRow,
 } from "./engine";
 import { formatAmountLive, parseAmount, validateAmount, type FieldError } from "./inputs";
-import { chartMonths, historyGaps, parseBillPasses, summarize, type BillSummary, type ParsedBill } from "./billparse";
+import { chartMonths, historyGaps, parseBillPasses, ratesDate, summarize, type BillSummary, type ParsedBill } from "./billparse";
 import { makeShareImage, shareOrDownload, type ShareImageData } from "./share";
 
 interface AppData {
@@ -36,6 +36,8 @@ const resultEl = $<HTMLElement>("result");
 const summaryEl = $<HTMLElement>("summary");
 const outEl = $<HTMLElement>("out");
 const inputOf = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+/** Issue date and bill month read from the last photo; used only while the date box still holds that issue date. */
+let photoDates: { issue: string; month: string } | undefined;
 
 /** Western digits in both languages: that is how Pakistani bills print them. */
 const rs = (paise: number) =>
@@ -674,7 +676,9 @@ async function onSubmit(e: Event) {
     const kindValue = (form.elements.namedItem("kind") as HTMLSelectElement).value;
     const tou = kindValue === "tou";
     const kind = (tou ? "unprotected" : kindValue) as ConsumerKind;
-    const rates = componentRates(data.components, "IESCO", date);
+    // Rates follow the bill month, which can be the month before the issue date (see ratesDate).
+    const asOf = photoDates && date === photoDates.issue ? ratesDate(date, photoDates.month) : date;
+    const rates = componentRates(data.components, "IESCO", asOf);
     const lines: Record<string, number> = {};
     for (const f of AMOUNT_FIELDS) if (f.name !== "cost" && f.name !== "payable") lines[labelText(f.name)] = money(f.name);
     try {
@@ -686,7 +690,7 @@ async function onSubmit(e: Event) {
         surcharge: money("surcharge"),
         unmapped: { other: money("other") },
       });
-      view = { r, payable: amountPayable, units, date,
+      view = { r, payable: amountPayable, units, date: asOf,
         check: tou ? touCheck(date, energyCharge) : units > 0 ? checkFor(date, units, energyCharge, kind) : { t: "none" }, includeAmounts: false };
       renderResult();
       if (!wide()) outEl.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -754,6 +758,7 @@ function fillFrom(p: ParsedBill) {
   if (p.registers && p.registers.length >= 2) (form.elements.namedItem("kind") as HTMLSelectElement).value = "tou";
   syncTou();
   const d = p.issueDate ?? p.dueDate;
+  photoDates = p.issueDate && p.billMonth ? { issue: p.issueDate, month: p.billMonth } : undefined;
   if (d) { inputOf("date").value = d; inputOf("date").classList.add("filled"); }
   for (const n of Object.keys(fieldErr)) { fieldErr[n] = ""; paintField(n); }
 }

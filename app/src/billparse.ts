@@ -480,6 +480,21 @@ export interface BillSummary {
   history: HistoryRow[];
 }
 
+/**
+ * The day whose NEPRA rates apply to a bill read from a photo.
+ * A bill is issued the month AFTER the electricity was used (a December bill arrives in
+ * January), and the rates follow the bill month. So when the bill month is exactly the month
+ * before the issue date, use the bill month. Anything else (same month, unreadable or odd
+ * month, such as a misread year) keeps the issue date, so a bad read can never push a bill
+ * into a period that has no rates.
+ */
+export function ratesDate(issueDate: string, billMonth?: string): string {
+  if (!billMonth || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || !/^\d{4}-\d{2}$/.test(billMonth)) return issueDate;
+  const y = Number(issueDate.slice(0, 4)), m = Number(issueDate.slice(5, 7));
+  const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  return billMonth === prev ? `${billMonth}-15` : issueDate; // mid-month: safely inside a period
+}
+
 export function summarize(p: ParsedBill): BillSummary {
   const s: BillSummary = { history: p.history, units: p.units, payable: p.payable, dueDate: p.dueDate,
     lateSurcharge: p.lateSurcharge, payableAfter: p.payableAfter, billMonth: p.billMonth,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeParsed, parseBill, chartMonths, historyGaps, parseBillPasses, summarize } from "./billparse";
+import { mergeParsed, parseBill, chartMonths, historyGaps, parseBillPasses, ratesDate, summarize } from "./billparse";
 
 // Synthetic text shaped like the OCR output of the sample bill layout.
 // No names, addresses or ID numbers: those are never parsed.
@@ -342,5 +342,26 @@ describe("history table and late amounts from a real-photo layout", () => {
     const B = NET.replace("Grand Total 12556", "Grand Total 11956") + "Till 07-DEC-26 12,828 After 07-DEC-26 13,100\n";
     const p = parseBillPasses([A, B]);
     expect([p.payable, p.payableAfter, p.payableAfterLate, p.lateSurcharge]).toEqual([12556, 12828, 13100, 272]);
+  });
+});
+
+describe("ratesDate: rates follow the bill month, not the issue date", () => {
+  it("uses the bill month when the bill is issued the month after (a December bill issued in January)", () => {
+    expect(ratesDate("2027-01-05", "2026-12")).toBe("2026-12-15");
+    expect(ratesDate("2026-07-03", "2026-06")).toBe("2026-06-15");
+  });
+  it("keeps the issue date when the bill month is the same month", () => {
+    expect(ratesDate("2026-06-15", "2026-06")).toBe("2026-06-15");
+  });
+  it("keeps the issue date when the bill month is missing, odd or a misread year", () => {
+    expect(ratesDate("2027-01-05")).toBe("2027-01-05");
+    expect(ratesDate("2027-01-05", "2025-12")).toBe("2027-01-05");   // not the month before: ignore
+    expect(ratesDate("2027-01-05", "2027-02")).toBe("2027-01-05");   // later than the issue date: ignore
+    expect(ratesDate("2027-01-05", "garbage")).toBe("2027-01-05");
+    expect(ratesDate("not a date", "2026-12")).toBe("not a date");
+  });
+  it("handles the year boundary and ordinary months", () => {
+    expect(ratesDate("2026-01-09", "2025-12")).toBe("2025-12-15");
+    expect(ratesDate("2026-03-02", "2026-02")).toBe("2026-02-15");
   });
 });
