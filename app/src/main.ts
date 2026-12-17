@@ -768,10 +768,19 @@ photo.addEventListener("change", async () => {
   try {
     // Loaded only now, so the large OCR engine is not downloaded for people who type.
     const { readBillText } = await import("./ocr");
-    const texts = await readBillText(file, (p) => {
-      progressFill.style.width = `${Math.round(p * 100)}%`;
-      progressText.textContent = t("upload.reading", { pct: Math.round(p * 100) });
-    });
+    const texts = await readBillText(
+      file,
+      (p) => {
+        progressFill.style.width = `${Math.round(p * 100)}%`;
+        progressText.textContent = t("upload.reading", { pct: Math.round(p * 100) });
+      },
+      (so) => {
+        // Stop reading more passes once the amounts and units are all there.
+        const p = parseBillPasses(so);
+        return p.cost !== undefined && p.payable !== undefined && p.units !== undefined &&
+          (p.taxes !== undefined || p.fpa !== undefined || p.ed !== undefined);
+      },
+    );
     const parsed = parseBillPasses(texts); // the recognised text is dropped after this line
     // Count only the amounts the split needs; dates and history alone are not enough.
     const core = ["cost", "payable", "units", "fpa", "qta", "taxes", "ed", "gst", "gstFpa", "edFpa", "tv", "surcharge"] as const;

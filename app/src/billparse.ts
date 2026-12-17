@@ -146,6 +146,14 @@ function fixDigitLookalikes(line: string): string {
  * must then agree). Returns units = (present - previous) x MF. The meter number itself is never kept.
  */
 function unitsFromReadings(line: string, next?: string): { units: number; key: string } | undefined {
+  // Sparse reading often drops the small MF cell: "<meter no> <previous> <present>" with nothing between.
+  const noMf = /(?:^|\s)(?:[A-Za-z]{1,3}[-\s]?)?\d{6,}(?!\d)([^\d]*\d{4,7}[^\d]+\d{4,7}[^\d]*)$/.exec(line);
+  if (noMf) {
+    const two = [...noMf[1].matchAll(/\d+/g)].map((m) => Number(m[0]));
+    if (two.length === 2 && two[1] > two[0] && two[1] - two[0] <= 3000) {
+      return { units: two[1] - two[0], key: `${two[0]}-${two[1]}` };
+    }
+  }
   const head = /(?:^|\s)(?:[A-Za-z]{1,3}[-\s]?)?\d{6,}\s*[|!]?\s*(\d{1,4})(?=\s|[|!]|$)(.*)$/.exec(line);
   if (!head) return undefined;
   const mf = Number(head[1]);
@@ -309,6 +317,21 @@ function percentOn(text: string, label: string): number | undefined {
   return undefined;
 }
 
+/** Units from the meter table rows, set on the bill (also the peak and normal split when there are two rows). */
+function applyRegisters(bill: ParsedBill, text: string) {
+  const regs = parseRegisters(text);
+  // One register read is only doubtful when the table shows more than one meter row
+  // (or none could be recognised); a single-meter bill is complete as read.
+  const meterRows = text.split("\n").filter((l) => /^\W*(?:[A-Za-z]{1,3}[-\s]?)?\d{6,}(?!\d)\W*\d/.test(l)).length;
+  if (regs.length === 1 && meterRows !== 1) bill.unitsPartial = true;
+  if (regs.length) {
+    bill.registers = regs;
+    bill.units = regs.reduce((a, b) => a + b, 0);
+    // Confirmed on an IESCO 2026 online bill: the first row is normal (off-peak) hours, the second is peak hours.
+    if (regs.length === 2) { bill.offPeakUnits = regs[0]; bill.peakUnits = regs[1]; }
+  }
+}
+
 export function parseBill(text: string): ParsedBill {
   const dates = parseDates(text);
   const peak = parsePeak(text);
@@ -353,17 +376,7 @@ export function parseBill(text: string): ParsedBill {
     const parts = [after(text, String.raw`arrears`), after(text, String.raw`instal+ment`), after(text, String.raw`(?<![A-Za-z])adjustments`)];
     const other = parts.reduce<number>((a, b) => a + (b ?? 0), 0);
     if (other !== 0) bill.other = other;
-    const regs = parseRegisters(text);
-    // One register read is only doubtful when the table shows more than one meter row
-    // (or none could be recognised); a single-meter bill is complete as read.
-    const meterRows = text.split("\n").filter((l) => /^\W*(?:[A-Za-z]{1,3}[-\s]?)?\d{6,}\s*[|!]?\s*\d{1,4}(?:\s|[|!]|$)/.test(l)).length;
-    if (regs.length === 1 && meterRows !== 1) bill.unitsPartial = true;
-    if (regs.length) {
-      bill.registers = regs;
-      bill.units = regs.reduce((a, b) => a + b, 0);
-      // Confirmed on an IESCO 2026 online bill: the first row is normal (off-peak) hours, the second is peak hours.
-      if (regs.length === 2) { bill.offPeakUnits = regs[0]; bill.peakUnits = regs[1]; }
-    }
+    applyRegisters(bill, text);
     const tiers = lateTiers(text);
     if (tiers.first !== undefined) {
       bill.payableAfter = tiers.first;
@@ -394,6 +407,8 @@ export function parseBill(text: string): ParsedBill {
     // The 2023 lines that this layout does not have must not borrow numbers from elsewhere.
     for (const k of ["ed", "tv", "gst", "gstFpa", "edFpa", "qta", "surcharge", "totalFpa"] as const) delete bill[k];
   }
+  // A pass that missed the 2026 amounts can still have read the meter table.
+  if (bill.units === undefined) applyRegisters(bill, text);
   // The bill month's own box is often lost by OCR; the issue date falls in the same month.
   if (!bill.billMonth && bill.issueDate) bill.billMonth = bill.issueDate.slice(0, 7);
   for (const k of Object.keys(bill) as (keyof ParsedBill)[]) if (bill[k] === undefined) delete bill[k];

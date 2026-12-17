@@ -270,3 +270,17 @@ describe("units chart for a two-tier meter bill", () => {
     expect(m.filter((x) => x.month === "2026-11")).toEqual([{ month: "2026-11", units: 89 }]);
   });
 });
+
+describe("meter rows from a pass that lost everything else", () => {
+  it("reads units from a sparse line with no MF cell", () => {
+    expect(parseBill("METER NO MF PREVIOUS PRESENT\nS-P 333333 51000 51250\n").units).toBe(250);
+  });
+  it("reads units even when the bill's amounts were not read in that pass", () => {
+    const p = parseBill("SP 333333 | 1 51000 51250 250\nsome unrelated line\n");
+    expect(p.units).toBe(250);
+    expect(p.unitsPartial).toBeUndefined();
+  });
+  it("does not mistake an amount line for a meter row", () => {
+    expect(parseBill("Grand Total 13726 1677 12049\nTaxes 16.36 % 1971\n").units).toBeUndefined();
+  });
+});

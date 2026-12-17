@@ -26,7 +26,7 @@ A free Urdu and English calculator that splits one household electricity bill in
 ## What the app does
 
 - **Splits a bill** from the figures you type, or from a photo. Works for ordinary meters and for time-of-use (peak and off-peak) meters. Shows a ring chart, a "Where does your Rs 100 go?" grid and the Rs-per-unit cost.
-- **Reads a bill photo on the phone** (tesseract.js, two reading passes merged) and fills the form for you to check. It handles the 2023 layout and the 2026 online layout (net charges, taxes as one line, FFCA, grand total). The photo and the recognised text are never uploaded or stored.
+- **Reads a bill photo on the phone** (tesseract.js; up to five reading passes, merged, stopping as soon as the amounts add up) and fills the form for you to check. It handles the 2023 layout and the 2026 online layout (net charges, taxes as one line, FFCA, grand total). The photo and the recognised text are never uploaded or stored.
 - **Explains the bill in plain words**: total units, comparison with the 12-month average, a month-by-month units chart, the pay-by date and the late amount. The peak and normal split is one tap away, and shows the season's peak hours.
 - **Says what is estimated**: a card under the results marks each group as estimated or printed, shows the rates' as-of dates and links the document and page behind each number.
 - **Checks the rate**: for an ordinary meter, whether the cost of electricity matches the slab rate for the units. For a time-of-use meter, whether the cost matches the guide's peak and off-peak rates plus a plausible fixed charge.
@@ -226,7 +226,7 @@ Each row links a user need to a design decision and to the place in the code whe
 | "Never show me a wrong split." | Reconcile or refuse; model IESCO's round-up; hints for the likely cause. | `engine.ts`, `engine/split.py` |
 | "Tell me what is a guess." | Estimated and printed pills; an as-of line; a document and page on each source. | `sourcesCard()` in `main.ts`, `source_page` column |
 | "Do not upload my bill." | On-device reader, no server, no analytics, identifiers never read or saved. | `ocr.ts`, `billparse.ts` |
-| "I do not trust a photo reader." | Two passes merged; values land in the form for review. | `mergeParsed`, `fillFrom` |
+| "I do not trust a photo reader." | Several reading passes merged, with the bill's own sums as a check; values land in the form for review. | `mergeParsed`, `fillFrom` |
 | "Money must add up exactly." | Whole paise in the app, `Decimal` in Python; the last part takes the remainder. | `apportion`, `rupeeHundred` |
 | "Show me something I can picture." | Ring chart, a 100-square grid that always totals 100, a units-by-month bar chart. | `donut()`, `rupeeHundred`, `renderSummary()` |
 | "I read Urdu." | English and Urdu with right-to-left layout; a test keeps both languages in step. | `i18n.ts`, `i18n.test.ts` |
