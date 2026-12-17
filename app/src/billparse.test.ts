@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeParsed, parseBill, chartMonths, parseBillPasses, summarize } from "./billparse";
+import { mergeParsed, parseBill, chartMonths, historyGaps, parseBillPasses, summarize } from "./billparse";
 
 // Synthetic text shaped like the OCR output of the sample bill layout.
 // No names, addresses or ID numbers: those are never parsed.
@@ -282,5 +282,50 @@ describe("meter rows from a pass that lost everything else", () => {
   });
   it("does not mistake an amount line for a meter row", () => {
     expect(parseBill("Grand Total 13726 1677 12049\nTaxes 16.36 % 1971\n").units).toBeUndefined();
+  });
+});
+
+describe("history table and late amounts from a real-photo layout", () => {
+  const row = (a: string, u: number, b: string, v: number) => `${a}   ${u}   ${u * 50}   ${u * 50}   ${b}   ${v}   ${v * 50}   ${v * 50}`;
+  const HIST = [row("Nov25", 100, "May26", 200), row("Dec25", 110, "Jui26", 210), row("Jan26", 120, "Jun26", 220),
+    row("Feb26", 130, "Aug26", 230), row("Mar26", 140, "Sep26", 240), row("Apr26", 150, "Oct26", 250)].join("\n");
+  it("reads a month name that OCR got one letter wrong, picking the month that is missing", () => {
+    const months = parseBill(HIST).history.map((h) => h.month);
+    expect(months).toContain("2026-07");
+    expect(months).toHaveLength(12);
+    expect(historyGaps(parseBill(HIST).history)).toBe(0);
+  });
+  it("takes each month from whichever pass read it", () => {
+    const a = row("Nov25", 100, "May26", 200).replace("200", "3a").replace("May26   3a   10000   10000", "May26   3a   10000   10000");
+    const b = "May26   200   10000   10000";
+    const p = parseBillPasses([a, b]);
+    expect(p.history.find((h) => h.month === "2026-05")?.units).toBe(200);
+  });
+  it("counts months missing from the table", () => {
+    expect(historyGaps([{ month: "2026-01" }, { month: "2026-02" }, { month: "2026-05" }])).toBe(2);
+  });
+  it("keeps the place of an unread month in the chart", () => {
+    const m = chartMonths({ history: [{ month: "2026-01", units: 1, bill: 0, paid: 0 }, { month: "2026-03", units: 3, bill: 0, paid: 0 }], billMonth: undefined, units: undefined });
+    expect(m.map((x) => x.month + (x.missing ? "?" : ""))).toEqual(["2026-01", "2026-02?", "2026-03"]);
+  });
+  const NET = "Net Electricity Charges 83.64 % 10000\nTaxes 16.36 % 1956\nCurrent Bill 11956\nTotal FFCA 600\nGrand Total 12556\n";
+  it("reads the late amounts printed on the row below their dates", () => {
+    const p = parseBill(NET + "PAYABLE AFTER DUE DATE   Till 07-DEC-26   After 07-DEC-26\n   13,100   13,600\n");
+    expect([p.payableAfter, p.payableAfterLate, p.lateSurcharge]).toEqual([13100, 13600, 544]);
+  });
+  it("ignores late amounts that are not above the amount due", () => {
+    const p = parseBill(NET + "Till 07-DEC-26   After 07-DEC-26\n   1,100   1,600\n");
+    expect(p.payableAfter).toBeUndefined();
+  });
+  it("drops a history row whose units lost a digit (bill cannot be 494 Rs per unit)", () => {
+    const rows = "Apr26   396   20413   20413\nMay26   34   16802   16802\nJun26   498   27570   27570";
+    expect(parseBill(rows).history.map((h) => h.month)).toEqual(["2026-04", "2026-06"]);
+  });
+  it("lets a clean pass cancel the single-register doubt of another pass", () => {
+    const clean = "SP 333333 | 1 51000 51250 250\n";
+    const doubtful = "S-P 333333\nSP 444444 1 51000 51250 250\n"; // two meter-looking rows, one register read
+    const p = parseBillPasses([doubtful, clean]);
+    expect(p.units).toBe(250);
+    expect(p.unitsPartial).toBeUndefined();
   });
 });

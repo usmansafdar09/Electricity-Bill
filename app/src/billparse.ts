@@ -90,15 +90,41 @@ function parseHistory(text: string): HistoryRow[] {
   const re = /\b([A-Za-z]{3})\s?(\d{2})\s+(?:[A-Za-z]{1,3}\s+)?(\d{1,4}(?:\.\d)?)\s+(\d{1,7})\s+(\d{1,7})\b/g;
   const rows: HistoryRow[] = [];
   const seen = new Set<string>();
+  const unresolved: RegExpMatchArray[] = [];
   for (const m of text.matchAll(re)) {
     const mi = monthIndex(m[1]);
-    if (mi < 0) continue;
+    if (mi < 0) { unresolved.push(m); continue; }
     const month = `${2000 + Number(m[2])}-${pad(mi + 1)}`;
     if (seen.has(month)) continue;
     seen.add(month);
     rows.push({ month, units: Number(m[3]), bill: Number(m[4]), paid: Number(m[5]) });
   }
-  return rows.sort((a, b) => a.month.localeCompare(b.month)).slice(-12);
+  // A month name the reader got wrong ("Jui" for Jul): one letter off, and only a month not already read.
+  for (const m of unresolved) {
+    const tok = m[1].toLowerCase();
+    const near = MONTHS.map((name, i) => ({ i, d: [0, 1, 2].filter((k) => name[k] !== tok[k]).length }))
+      .filter((c) => c.d === 1 && !seen.has(`${2000 + Number(m[2])}-${pad(c.i + 1)}`));
+    if (near.length !== 1) continue;
+    const month = `${2000 + Number(m[2])}-${pad(near[0].i + 1)}`;
+    seen.add(month);
+    rows.push({ month, units: Number(m[3]), bill: Number(m[4]), paid: Number(m[5]) });
+  }
+  return rows.filter(plausibleRow).sort((a, b) => a.month.localeCompare(b.month)).slice(-12);
+}
+
+/** A history row whose units cannot go with its bill (a digit lost: 34 for 341) is dropped rather than shown. */
+function plausibleRow(r: HistoryRow): boolean {
+  if (r.units <= 0 || r.bill <= 0) return true; // nothing to compare (new connection, unbilled month)
+  const perUnit = r.bill / r.units;
+  return !(perUnit > 150 || (r.units >= 50 && perUnit < 4));
+}
+
+/** Months missing between the first and last row of the history (a sign that OCR dropped rows). */
+export function historyGaps(history: { month: string }[]): number {
+  if (history.length < 2) return 0;
+  const idx = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+  const ms = history.map((h) => idx(h.month)).sort((a, b) => a - b);
+  return ms[ms.length - 1] - ms[0] + 1 - new Set(ms).size;
 }
 
 /** GST on its own line, not "GST on FPA" and not the "GST No." registration number. */
@@ -211,7 +237,7 @@ function parseRegisters(text: string): number[] {
 
 /** "Till 07-DEC-26 7,205" and "After 07-DEC-26 7,472": the two late-payment amounts. */
 function lateTiers(text: string): { first?: number; second?: number; until?: string } {
-  const d = String.raw`(\d{1,2})-([A-Za-z]{3})-(\d{2})\s+(\d[\d,]*)`;
+  const d = String.raw`(\d{1,2})-([A-Za-z]{3})-(\d{2})[ \t]+(\d[\d,]*)`; // same line only; amounts on the next row are handled below
   const t = new RegExp(String.raw`till\s*` + d, "i").exec(text);
   const a = new RegExp(String.raw`after\s*` + d, "i").exec(text);
   const out: { first?: number; second?: number; until?: string } = {};
@@ -220,6 +246,19 @@ function lateTiers(text: string): { first?: number; second?: number; until?: str
     if (monthIndex(t[2]) >= 0) out.until = `${2000 + Number(t[3])}-${pad(monthIndex(t[2]) + 1)}-${pad(Number(t[1]))}`;
   }
   if (a) out.second = toNum(a[4]);
+  if (out.first === undefined || out.second === undefined) {
+    // On some layouts the two dates sit on one row and their amounts on the row below.
+    const lines = text.split("\n");
+    const at = lines.findIndex((l) => /(?:ti[l1]{1,2}|thi)\s*\d{1,2}-[A-Za-z0-9]{3}-\d{2}/i.test(l) && /after\s*\d{1,2}-/i.test(l));
+    if (at >= 0) {
+      for (const l of lines.slice(at + 1, at + 4)) {
+        const nums = [...l.matchAll(/\d{1,3}(?:,\d{3})+|\d{4,6}/g)].map((m) => toNum(m[0]));
+        if (nums.length >= 2 && nums[1] > nums[0]) { out.first ??= nums[0]; out.second ??= nums[1]; break; }
+      }
+      const du = /(\d{1,2})-([A-Za-z]{3})-(\d{2})/.exec(lines[at]);
+      if (du && out.until === undefined && monthIndex(du[2]) >= 0) out.until = `${2000 + Number(du[3])}-${pad(monthIndex(du[2]) + 1)}-${pad(Number(du[1]))}`;
+    }
+  }
   return out;
 }
 
@@ -378,6 +417,10 @@ export function parseBill(text: string): ParsedBill {
     if (other !== 0) bill.other = other;
     applyRegisters(bill, text);
     const tiers = lateTiers(text);
+    // The late amount must be a little above the amount due; anything else is a misread.
+    if (tiers.first !== undefined && bill.payable !== undefined && !(tiers.first > bill.payable && tiers.first < bill.payable * 1.5)) {
+      tiers.first = undefined; tiers.second = undefined;
+    }
     if (tiers.first !== undefined) {
       bill.payableAfter = tiers.first;
       bill.payableAfterLate = tiers.second;
@@ -461,14 +504,33 @@ export function summarize(p: ParsedBill): BillSummary {
  * The bars of the units chart: the bill's history plus this bill's month. This month's bar always
  * carries the bill's own total units (both meter registers added), whatever the history table lists.
  */
-export function chartMonths(s: Pick<BillSummary, "history" | "billMonth" | "units">): { month: string; units: number }[] {
-  const months = s.history.map((h) => ({ month: h.month, units: h.units }));
+export function chartMonths(s: Pick<BillSummary, "history" | "billMonth" | "units">): { month: string; units: number; missing?: boolean }[] {
+  const months: { month: string; units: number; missing?: boolean }[] = s.history.map((h) => ({ month: h.month, units: h.units }));
   if (s.billMonth && s.units !== undefined && s.units > 0) {
     const own = months.find((h) => h.month === s.billMonth);
     if (own) own.units = s.units;
     else months.push({ month: s.billMonth, units: s.units });
   }
-  return months.sort((x, y) => x.month.localeCompare(y.month));
+  months.sort((x, y) => x.month.localeCompare(y.month));
+  // A month between two read months that is not there was not read: keep its place, marked, so the
+  // chart does not quietly close the gap.
+  const idx = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
+  const out: { month: string; units: number; missing?: boolean }[] = [];
+  for (const h of months) {
+    const prev = out[out.length - 1];
+    if (prev) for (let k = idx(prev.month) + 1; k < idx(h.month) && k - idx(prev.month) <= 12; k++) {
+      out.push({ month: `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, "0")}`, units: 0, missing: true });
+    }
+    out.push(h);
+  }
+  return out;
+}
+
+/** History rows from two passes: each month from whichever pass read it, newest 12 months. */
+function unionHistory(a: HistoryRow[], b: HistoryRow[]): HistoryRow[] {
+  const byMonth = new Map(a.map((h) => [h.month, h]));
+  for (const h of b) if (!byMonth.has(h.month)) byMonth.set(h.month, h);
+  return [...byMonth.values()].sort((x, y) => x.month.localeCompare(y.month)).slice(-12);
 }
 
 const CORE: (keyof ParsedBill)[] = ["cost", "payable", "units", "fpa", "qta", "taxes", "ed", "gst", "gstFpa", "edFpa", "tv", "surcharge"];
@@ -487,8 +549,11 @@ export function mergeParsed(list: ParsedBill[]): ParsedBill {
       if (k === "history") continue;
       if (out[k] === undefined) (out as unknown as Record<string, unknown>)[k] = p[k];
     }
-    if (p.history.length > out.history.length) out.history = p.history;
+    out.history = unionHistory(out.history, p.history);
   }
+  // The doubt about a missing second register belongs to the pass that supplied the units; if another
+  // pass read the same units without that doubt, it does not stand.
+  if (out.unitsPartial && list.some((p) => p.units === out.units && p.registers && !p.unitsPartial)) delete out.unitsPartial;
   // Both hours found in any pass: the bill's units are the two added together, and nothing is missing.
   if (out.peakUnits !== undefined && out.offPeakUnits !== undefined) {
     out.units = out.peakUnits + out.offPeakUnits;

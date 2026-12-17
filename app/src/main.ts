@@ -7,7 +7,7 @@ import {
   type ComponentRow, type ConsumerKind, type PeakWindow, type SlabCheck, type TouCheck, type SplitResult, type TariffRow,
 } from "./engine";
 import { formatAmountLive, parseAmount, validateAmount, type FieldError } from "./inputs";
-import { chartMonths, parseBillPasses, summarize, type BillSummary, type ParsedBill } from "./billparse";
+import { chartMonths, historyGaps, parseBillPasses, summarize, type BillSummary, type ParsedBill } from "./billparse";
 import { makeShareImage, shareOrDownload, type ShareImageData } from "./share";
 
 interface AppData {
@@ -571,11 +571,11 @@ function renderSummary() {
   // line at the average of the other months.
   const months = chartMonths(s);
   if (months.length >= 3) {
-    const max = Math.max(...months.map((h) => h.units), 1);
-    const chart = el("div", "hist");
+    const max = Math.max(...months.filter((h) => !h.missing).map((h) => h.units), 1);
+    const chart = el("div", months.length > 10 ? "hist dense" : "hist");
     chart.setAttribute("role", "img");
     chart.setAttribute("aria-label", t("sum.histAlt", {
-      list: months.map((h) => `${fmtMonth(h.month, "short")} ${h.units}`).join(", "),
+      list: months.map((h) => `${fmtMonth(h.month, "short")} ${h.missing ? "?" : h.units}`).join(", "),
     }));
     const plot = el("div", "hist-plot");
     plot.setAttribute("aria-hidden", "true");
@@ -585,10 +585,10 @@ function renderSummary() {
     const dup = new Set(months.map((h) => shortOf(h.month)).filter((v, i, a) => a.indexOf(v) !== i));
     const labelOf = (mo: string) => (dup.has(shortOf(mo)) ? `${shortOf(mo)}\n'${mo.slice(2, 4)}` : shortOf(mo));
     for (const h of months) {
-      const col = el("div", h.month === s.billMonth ? "hist-col now" : "hist-col");
+      const col = el("div", h.month === s.billMonth ? "hist-col now" : h.missing ? "hist-col gap" : "hist-col");
       const bar = el("div", "hist-bar");
-      bar.style.height = `${Math.max(2, (h.units / max) * 100)}%`;
-      bar.append(el("span", "hist-val", String(h.units)));
+      bar.style.height = h.missing ? "14%" : `${Math.max(2, (h.units / max) * 100)}%`;
+      bar.append(el("span", "hist-val", h.missing ? "?" : String(h.units)));
       col.append(bar, el("span", "hist-month", labelOf(h.month)));
       bars.append(col);
     }
@@ -778,7 +778,10 @@ photo.addEventListener("change", async () => {
         // Stop reading more passes once the amounts and units are all there.
         const p = parseBillPasses(so);
         return p.cost !== undefined && p.payable !== undefined && p.units !== undefined &&
-          (p.taxes !== undefined || p.fpa !== undefined || p.ed !== undefined);
+          (p.taxes !== undefined || p.fpa !== undefined || p.ed !== undefined) &&
+          // A gap in the 12-month table means a row was missed: allow one more pass for it, but no more,
+          // since a row the reader cannot see is not found by repeating the reading.
+          (historyGaps(p.history) === 0 || so.length >= 3);
       },
     );
     const parsed = parseBillPasses(texts); // the recognised text is dropped after this line

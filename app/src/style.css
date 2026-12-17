@@ -262,6 +262,10 @@ details.help p { margin: 6px 0 0; color: var(--ink); }
 .hist-col.now .hist-bar { background: var(--c-capacity); }
 .hist-val { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); z-index: 1; padding: 0 4px 1px; border-radius: 4px; background: var(--card); font-size: .78rem; font-weight: 700; color: var(--ink); }
 .hist-month { position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: .72rem; color: var(--muted); padding-top: 4px; white-space: pre-line; line-height: 1.15; }
+.hist-col.gap .hist-bar { background: transparent; border: 1.5px dashed var(--silver); }
+.hist-col.gap .hist-val { color: var(--muted); }
+.hist.dense .hist-val { font-size: .66rem; }
+.hist.dense .hist-month { font-size: .62rem; letter-spacing: -.01em; }
 .hist-col.now .hist-month { color: var(--ink); font-weight: 700; }
 .hist-avg { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--c-adjustments); pointer-events: none; }
 .hist-note { margin: 28px 0 0; font-size: .8rem; color: var(--muted); }
