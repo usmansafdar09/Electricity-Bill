@@ -29,6 +29,11 @@ OCR_FILES = [
     "ocr/core/tesseract-core-simd-lstm.wasm.js",
     "ocr/core/tesseract-core-lstm.wasm.js",
     "ocr/lang/eng.traineddata.gz",
+    # PaddleOCR models and the WebAssembly runtime that runs them (the main reader).
+    "ocr/paddle/det.onnx",
+    "ocr/paddle/rec.onnx",
+    "ocr/paddle/keys.txt",
+    "ocr/ort/ort-wasm-simd.wasm",
 ]
 EXPECT_WORDS = ["Capacity", "Energy", "Delivery"]  # words the English result must show
 

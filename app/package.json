@@ -19,6 +19,8 @@
     "vitest": "^2.1.0"
   },
   "dependencies": {
+    "@gutenye/ocr-models": "1.4.2",
+    "onnxruntime-web": "1.17.3",
     "tesseract.js": "^5.1.1",
     "@tesseract.js-data/eng": "^1.0.0"
   }

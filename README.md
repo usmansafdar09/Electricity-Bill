@@ -26,7 +26,7 @@ A free Urdu and English calculator that splits one household electricity bill in
 ## What the app does
 
 - **Splits a bill** from the figures you type, or from a photo. Works for ordinary meters and for time-of-use (peak and off-peak) meters. Shows a ring chart, a "Where does your Rs 100 go?" grid and the Rs-per-unit cost.
-- **Reads a bill photo on the phone** (tesseract.js; up to five reading passes, merged, stopping as soon as the amounts add up) and fills the form for you to check. It handles the 2023 layout and the 2026 online layout (net charges, taxes as one line, FFCA, grand total). The photo and the recognised text are never uploaded or stored.
+- **Reads a bill photo on the phone** (PaddleOCR first, then up to five Tesseract passes only if the amounts do not add up; readings are merged) and fills the form for you to check. It handles the 2023 layout and the 2026 online layout (net charges, taxes as one line, FFCA, grand total). The photo and the recognised text are never uploaded or stored.
 - **Explains the bill in plain words**: total units, comparison with the 12-month average, a month-by-month units chart, the pay-by date and the late amount. The peak and normal split is one tap away, and shows the season's peak hours.
 - **Says what is estimated**: a card under the results marks each group as estimated or printed, shows the rates' as-of dates and links the document and page behind each number.
 - **Checks the rate**: for an ordinary meter, whether the cost of electricity matches the slab rate for the units. For a time-of-use meter, whether the cost matches the guide's peak and off-peak rates plus a plausible fixed charge.
@@ -316,7 +316,7 @@ Free Pages needs a public repository (private repositories need a paid plan). Th
 | `app/` | The PWA: Vite + TypeScript (strict), no backend. Run: `cd app && npm install && npm run dev` (use a normal local drive). Tests: `npm test` (47). `npm run data` rebuilds `public/data.json` from `data/reference/`. |
 | `app/src/engine.ts` | TypeScript port of the engine, plus the slab check, the time-of-use check and the peak-window lookup. Money is held as whole paise. |
 | `app/src/billparse.ts` | Turns recognised text into bill fields: both layouts, meter rows, late tiers, bill history, and the merge of several readings. |
-| `app/src/ocr.ts` | Prepares the photo (two clean copies) and runs the on-device text reader. `scripts/copy_ocr_assets.mjs` copies the reader and English data (about 11 MB, git-ignored) into `public/ocr/` before dev and build. |
+| `app/src/ocr.ts` | Prepares the photo and runs the on-device readers: PaddleOCR first, then Tesseract passes if needed. `app/src/paddle.ts` is the PaddleOCR runner (text boxes, then recognition). `scripts/copy_ocr_assets.mjs` copies both readers, the models and the WebAssembly runtime (about 45 MB, git-ignored) into `public/ocr/` before dev and build. |
 | `app/src/main.ts` | The calculator page: form, validation, results, summary card, share button. |
 | `app/src/i18n.ts` | English and Urdu text for the calculator. A test checks both have the same keys and placeholders. |
 | `app/src/architecture.ts`, `arch-content.ts`, `arch.css` | The "How it works" page and its English and Urdu text. |
@@ -357,3 +357,11 @@ These came from one or two sample bills. Treat results that depend on them with 
 python -m unittest discover -s tests     # engine and watchdog, from the project folder
 cd app && npm test                       # app: engine port, parser, inputs, i18n, page text
 ```
+
+## Third-party components
+
+| Component | Used for | Licence |
+|---|---|---|
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv4 mobile models (ONNX, via `@gutenye/ocr-models`) | Main on-device photo reader | Apache-2.0 (models), MIT (package) |
+| [onnxruntime-web](https://github.com/microsoft/onnxruntime) | Runs the PaddleOCR models in the browser (WebAssembly) | MIT |
+| [tesseract.js](https://github.com/naptha/tesseract.js) and its English data | Fallback photo reader | Apache-2.0 |

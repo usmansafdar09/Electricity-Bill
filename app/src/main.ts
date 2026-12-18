@@ -741,7 +741,18 @@ const groupNum = (n: number) =>
   n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 
 /** Put what was read from the photo into the form for the user to check. */
+/** The meter type the person had chosen before a photo switched the form to time-of-use, so the next photo can undo only its own switch. */
+let kindBeforePhoto: string | undefined;
+
 function fillFrom(p: ParsedBill) {
+  // A new photo replaces the last one: clear what that one filled in, so no old amount, peak/off-peak
+  // value or time-of-use choice can carry over into a single-meter bill (or any bill that reads less).
+  for (const n of [...AMOUNT_FIELDS.map((f) => f.name), "units", "offUnits", "peakUnits", "date"]) {
+    const el = form.elements.namedItem(n) as HTMLInputElement | null;
+    if (el) { el.value = ""; el.classList.remove("filled"); }
+  }
+  if (kindBeforePhoto !== undefined && kindSel.value === "tou") kindSel.value = kindBeforePhoto;
+  kindBeforePhoto = undefined;
   const set = (name: string, v: number | undefined) => {
     if (v === undefined) return;
     const inp = inputOf(name);
@@ -755,7 +766,7 @@ function fillFrom(p: ParsedBill) {
   if (p.other !== undefined && p.other !== 0) set("other", p.other);
   else if (p.arrears && p.arrears > 0) set("other", p.arrears);
   // Two meter registers mean a time-of-use meter, so the single-slab rate check does not apply.
-  if (p.registers && p.registers.length >= 2) (form.elements.namedItem("kind") as HTMLSelectElement).value = "tou";
+  if (p.registers && p.registers.length >= 2) { kindBeforePhoto = kindSel.value; kindSel.value = "tou"; }
   syncTou();
   const d = p.issueDate ?? p.dueDate;
   photoDates = p.issueDate && p.billMonth ? { issue: p.issueDate, month: p.billMonth } : undefined;
@@ -786,7 +797,10 @@ photo.addEventListener("change", async () => {
           (p.taxes !== undefined || p.fpa !== undefined || p.ed !== undefined) &&
           // A gap in the 12-month table means a row was missed: allow one more pass for it, but no more,
           // since a row the reader cannot see is not found by repeating the reading.
-          (historyGaps(p.history) === 0 || so.length >= 3);
+          (historyGaps(p.history) === 0 || so.length >= 3) &&
+          // One reading may stop here only when it already shows the table of past months and has both
+          // late-payment amounts (or neither). Otherwise a second reading is made, as it was before.
+          (so.length >= 2 || (p.history.length >= 3 && (p.payableAfter === undefined) === (p.payableAfterLate === undefined)));
       },
     );
     const parsed = parseBillPasses(texts); // the recognised text is dropped after this line

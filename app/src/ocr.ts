@@ -12,20 +12,36 @@
 
 interface Raster { w: number; h: number; grey: Float32Array }
 
-/** Scale the photo to a width OCR reads well, and return it as grey values. */
-async function loadGrey(file: File): Promise<Raster> {
-  const bmp = await createImageBitmap(file);
-  // Small screenshots are enlarged; huge camera photos are reduced (speed, memory).
-  const target = Math.min(2600, Math.max(2200, bmp.width));
+/**
+ * Decode the photo and scale it to a width OCR reads well (small screenshots are enlarged, huge camera
+ * photos reduced), on a white background: a PNG with a transparent background would otherwise read as black.
+ */
+async function scaledCanvas(file: File, minW: number, maxW: number): Promise<HTMLCanvasElement> {
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    // A very large photo can run out of memory when decoded in full: let the browser decode it smaller.
+    bmp = await createImageBitmap(file, { resizeWidth: maxW, resizeQuality: "high" });
+  }
+  const target = Math.min(maxW, Math.max(minW, bmp.width));
   const scale = target / bmp.width;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bmp.width * scale);
   canvas.height = Math.round(bmp.height * scale);
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  return canvas;
+}
+
+/** The photo as grey values, for the Tesseract passes. */
+async function loadGrey(file: File): Promise<Raster> {
+  const canvas = await scaledCanvas(file, 2200, 2600);
+  const d = canvas.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, canvas.width, canvas.height).data;
   const grey = new Float32Array(canvas.width * canvas.height);
   for (let i = 0, j = 0; i < d.length; i += 4, j++) grey[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
   return { w: canvas.width, h: canvas.height, grey };
@@ -144,11 +160,32 @@ const STEPS: Step[] = [
  * Recognise the text of a bill photo. `onProgress` gets 0 to 1. After each pass `enough` sees all the
  * texts so far and can stop the reading early (the amounts are complete).
  */
+/** The photo as a colour canvas for the PaddleOCR pass. */
+const loadColor = (file: File) => scaledCanvas(file, 1600, 2400);
+
+/**
+ * Read the bill. Pass 1 is PaddleOCR (best on phone photos and screenshots); the Tesseract passes
+ * follow only when the caller says the amounts are still incomplete, and they also serve as the
+ * fallback when PaddleOCR cannot start (first use offline, very old browser).
+ */
 export async function readBillText(
   file: File,
   onProgress: (p: number) => void,
   enough: (texts: string[]) => boolean = () => false,
 ): Promise<string[]> {
+  const texts: string[] = [];
+  // A. PaddleOCR. A failure here is not fatal: Tesseract takes over.
+  try {
+    const color = await loadColor(file);
+    const t = await (await import("./paddle")).readPaddle(color, abs("./ocr/"), (p) => onProgress(p * 0.4));
+    if (t.trim()) texts.push(t);
+  } catch { /* fall through to Tesseract */ }
+  onProgress(0.4);
+  // The caller decides when one PaddleOCR reading is enough (it must already hold the past-months table
+  // and the late-payment amounts); the Tesseract passes below never stop before two readings are in.
+  if (texts.length >= 1 && enough(texts)) return texts;
+
+  // B. Tesseract passes.
   const base = await loadGrey(file);
   const { createWorker } = await import("tesseract.js");
   let step = 0;
@@ -158,7 +195,7 @@ export async function readBillText(
     corePath: abs("./ocr/core"),
     langPath: abs("./ocr/lang"),
     logger: (m: { status: string; progress: number }) => {
-      if (m.status === "recognizing text") onProgress(Math.min(1, (step + m.progress) / STEPS.length));
+      if (m.status === "recognizing text") onProgress(0.4 + 0.6 * Math.min(1, (step + m.progress) / STEPS.length));
     },
   });
   try {
@@ -171,7 +208,6 @@ export async function readBillText(
       }
       return v;
     };
-    const texts: string[] = [];
     let psm = "";
     for (; step < STEPS.length; step++) {
       const s = STEPS[step];
@@ -188,8 +224,6 @@ export async function readBillText(
         if (texts.length > 0) break;
         throw err;
       }
-      // Never stop before the two base readings (thresholded and plain) are both in: the table of past months
-      // and the late-payment amounts are often read by only one of them.
       if (texts.length >= 2 && enough(texts)) break;
     }
     return texts; // one text per pass; each is parsed on its own and the results are merged

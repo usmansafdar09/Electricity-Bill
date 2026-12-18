@@ -98,7 +98,8 @@ A PWA built with Vite and strict TypeScript. No backend. Money is held as whole 
 | --- | --- |
 | `src/engine.ts` | The TypeScript engine: `componentRates`, `apportion`, `splitBill`, `checkCostOfElectricity`, `checkTouCharge`, `peakWindowFor`, `mismatchHints`, `rupeeHundred`. |
 | `src/billparse.ts` | Turns recognised text into bill fields (the 2023 layout and the 2026 online layout), meter rows, late-payment tiers, the 12-month history, and merges several readings of one photo. |
-| `src/ocr.ts` | Prepares the photo and runs on-device text recognition (tesseract.js). |
+| `src/ocr.ts` | Prepares the photo and runs on-device text recognition: PaddleOCR first, then Tesseract (tesseract.js) if the amounts are incomplete. |
+| `src/paddle.ts` | The PaddleOCR runner: finds text boxes, reads each one, and rebuilds the table rows. Runs with onnxruntime-web. |
 | `src/inputs.ts` | Amount and date input handling: live thousands separators, validation (required, numeric, negative, too big). |
 | `src/main.ts` | The calculator page: form, results, summary card, checks, sources card, share button. |
 | `src/i18n.ts` | English and Urdu text. A test checks that both languages have the same keys and the same placeholders. |
@@ -110,8 +111,8 @@ A PWA built with Vite and strict TypeScript. No backend. Money is held as whole 
 
 ## 5. Reading a bill from a photo
 
-1. The user picks a photo. It is read **on the phone**. The text-recognition engine and English data are served from the app itself (`public/ocr/`, about 11 MB, git-ignored and copied by `scripts/copy_ocr_assets.mjs`), not from a third party. The engine is loaded only when someone uploads a photo.
-2. `ocr.ts` enlarges or reduces the photo to a good reading width and makes **two clean copies**: one with a local (adaptive) black-and-white threshold that copes with shadows and coloured table backgrounds, and one plain contrast-stretched grey copy.
+1. The user picks a photo. It is read **on the phone**. The text-recognition engines, their models and the WebAssembly runtime are served from the app itself (`public/ocr/`, about 45 MB, git-ignored and copied by `scripts/copy_ocr_assets.mjs`), not from a third party. They are loaded only when someone uploads a photo, and kept in the browser cache after the first download (about 25 MB of it is PaddleOCR) so later reads need no download and work offline.
+2. `ocr.ts` first reads the photo with **PaddleOCR** (open-source PP-OCRv4 models, run with onnxruntime-web). It is much better than Tesseract on phone photos and screenshots. A clear photo usually stops here once the amounts, the past-months table and the late amounts are all in. If not, `ocr.ts` enlarges or reduces the photo to a good reading width and makes **two clean copies** for Tesseract: one with a local (adaptive) black-and-white threshold that copes with shadows and coloured table backgrounds, and one plain contrast-stretched grey copy.
 3. Each copy is read, and each reading is parsed by `parseBill`. The results are merged by `mergeParsed`. Amounts that cannot all be true together are discarded.
 4. The values go into the form. **The user always reviews them.** Name, address and ID numbers are never read into the form or saved.
 5. The photo and the recognised text are never uploaded or stored.
@@ -220,7 +221,7 @@ To publish, put the contents of `app/dist/` on any static host that serves HTTPS
 5. **App.** Built the PWA and gave it an IESCO-style look, a side-by-side layout (split on the right, form on the left), dark, light and system themes, and a notice that the app is not official.
 6. **Plain-language help** in English and Urdu with right-to-left layout, "What is this?" cards, a Rs 100 grid and a share-as-image button.
 7. **Input handling and accessibility.** Live number formatting, clear validation messages, a text alternative for the chart, contrast checks on the chart colours, keyboard order and larger tap targets.
-8. **Photo reading.** On-device OCR with up to five reading passes (thresholded, plain, sparse with lines rebuilt from word positions, then a sharpened copy), merged, stopping early once the amounts add up; amounts the photo lost are recovered from the bill's own sums; the result fills the form for review. Support for the 2023 layout and the 2026 online layout (net charges, taxes as one line, FFCA, grand total).
+8. **Photo reading.** On-device OCR: PaddleOCR first, then up to five Tesseract passes (thresholded, plain, sparse with lines rebuilt from word positions, then a sharpened copy) only if needed, merged, stopping early once the amounts add up; a new photo clears everything the last one filled in, including the time-of-use choice; amounts the photo lost are recovered from the bill's own sums; the result fills the form for review. Support for the 2023 layout and the 2026 online layout (net charges, taxes as one line, FFCA, grand total).
 9. **Bill summary.** Total units, 12-month average, late amount and pay-by date; the peak and normal split as an optional step after the user pointed out that units on a bill are cumulative.
 10. **Landing animation** (simple, then more creative, then the corner circles removed).
 11. **Time-of-use.** Fetched the seasonal peak hours from a NEPRA decision (about PESCO, so marked unconfirmed for IESCO), added the peak and off-peak units, the rate check with an implied fixed charge, and the season's peak window.

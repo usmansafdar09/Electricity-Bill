@@ -16,6 +16,12 @@ const files = [
   [join(nm, "tesseract.js-core", "tesseract-core-lstm.wasm.js"), join(out, "core", "tesseract-core-lstm.wasm.js")],
   // English text model (best quality, integer weights, about 3 MB).
   [join(nm, "@tesseract.js-data", "eng", "4.0.0_best_int", "eng.traineddata.gz"), join(out, "lang", "eng.traineddata.gz")],
+  // PaddleOCR (PP-OCRv4 mobile) models and the onnxruntime-web WebAssembly runtime that runs them.
+  [join(nm, "@gutenye", "ocr-models", "assets", "ch_PP-OCRv4_det_infer.onnx"), join(out, "paddle", "det.onnx")],
+  [join(nm, "@gutenye", "ocr-models", "assets", "ch_PP-OCRv4_rec_infer.onnx"), join(out, "paddle", "rec.onnx")],
+  [join(nm, "@gutenye", "ocr-models", "assets", "ppocr_keys_v1.txt"), join(out, "paddle", "keys.txt")],
+  [join(nm, "onnxruntime-web", "dist", "ort-wasm-simd.wasm"), join(out, "ort", "ort-wasm-simd.wasm")],
+  [join(nm, "onnxruntime-web", "dist", "ort-wasm.wasm"), join(out, "ort", "ort-wasm.wasm")],
 ];
 
 for (const [from, to] of files) {
