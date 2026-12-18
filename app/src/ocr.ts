@@ -13,21 +13,28 @@
 interface Raster { w: number; h: number; grey: Float32Array }
 
 /**
- * Decode the photo and scale it to a width OCR reads well (small screenshots are enlarged, huge camera
- * photos reduced), on a white background: a PNG with a transparent background would otherwise read as black.
+ * Working widths (pixels) every photo is scaled to before reading: one size per reader, whatever the camera or file.
+ * Chosen by testing 1600/2000/2400 (PaddleOCR) and 2000/2200/2400/2600 (Tesseract) on sharp, camera-style and degraded bills.
  */
-async function scaledCanvas(file: File, minW: number, maxW: number): Promise<HTMLCanvasElement> {
+const PADDLE_WIDTH = 1600;
+const TESSERACT_WIDTH = 2200;
+
+/**
+ * Decode the photo and scale it to EXACTLY `width` pixels wide (small screenshots are enlarged, large camera
+ * photos reduced), so every photo reaches the readers at the same working size. The background is filled
+ * white first: a PNG with a transparent background would otherwise read as black.
+ */
+async function scaledCanvas(file: File, width: number): Promise<HTMLCanvasElement> {
   let bmp: ImageBitmap;
   try {
     bmp = await createImageBitmap(file);
   } catch {
     // A very large photo can run out of memory when decoded in full: let the browser decode it smaller.
-    bmp = await createImageBitmap(file, { resizeWidth: maxW, resizeQuality: "high" });
+    bmp = await createImageBitmap(file, { resizeWidth: width, resizeQuality: "high" });
   }
-  const target = Math.min(maxW, Math.max(minW, bmp.width));
-  const scale = target / bmp.width;
+  const scale = width / bmp.width;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale);
+  canvas.width = width;
   canvas.height = Math.round(bmp.height * scale);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.fillStyle = "#fff";
@@ -40,7 +47,7 @@ async function scaledCanvas(file: File, minW: number, maxW: number): Promise<HTM
 
 /** The photo as grey values, for the Tesseract passes. */
 async function loadGrey(file: File): Promise<Raster> {
-  const canvas = await scaledCanvas(file, 2200, 2600);
+  const canvas = await scaledCanvas(file, TESSERACT_WIDTH);
   const d = canvas.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, canvas.width, canvas.height).data;
   const grey = new Float32Array(canvas.width * canvas.height);
   for (let i = 0, j = 0; i < d.length; i += 4, j++) grey[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
@@ -161,7 +168,7 @@ const STEPS: Step[] = [
  * texts so far and can stop the reading early (the amounts are complete).
  */
 /** The photo as a colour canvas for the PaddleOCR pass. */
-const loadColor = (file: File) => scaledCanvas(file, 1600, 2400);
+const loadColor = (file: File) => scaledCanvas(file, PADDLE_WIDTH);
 
 /**
  * Read the bill. Pass 1 is PaddleOCR (best on phone photos and screenshots); the Tesseract passes
