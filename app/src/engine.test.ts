@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  ReconcileError, RatesError, apportion, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, findSlab, mismatchHints, rupeeHundred, splitBill, toPaise,
+  ReconcileError, RatesError, isSmallGap, apportion, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, findSlab, mismatchHints, rupeeHundred, splitBill, toPaise,
   type ComponentRow, type TariffRow,
 } from "./engine";
 
@@ -128,6 +128,29 @@ describe("mismatch hints", () => {
       return;
     }
     throw new Error("expected a ReconcileError");
+  });
+});
+
+describe("showing the split despite a mismatch", () => {
+  const input = (payable: number, extra = 0) => ({
+    energyCharge: 1000000, rates: componentRates(rows, "IESCO", "2026-06-15"),
+    taxes: { total: 150000 }, unmapped: { other: 300, unexplained: extra }, amountPayable: payable,
+  });
+  it("treats a gap of up to Rs 10 and 0.5 % as small, and anything bigger as not small", () => {
+    expect(isSmallGap(-400, 651200)).toBe(true);
+    expect(isSmallGap(1000, 651200)).toBe(true);
+    expect(isSmallGap(1100, 651200)).toBe(false); // over Rs 10
+    expect(isSmallGap(-700, 100000)).toBe(false); // over 0.5 % of a small bill
+  });
+  it("reconciles once the difference is counted as an unexplained line, both over and short", () => {
+    for (const payable of [1150000 - 400, 1150000 + 1300]) {
+      let diff = 0;
+      try { splitBill(input(payable)); } catch (e) { diff = (e as ReconcileError).diff; }
+      expect(diff).not.toBe(0);
+      const r = splitBill(input(payable, diff));
+      expect(r.gap).toBeLessThanOrEqual(100);
+      expect(r.buckets.unmapped).toBe(300 + diff);
+    }
   });
 });
 

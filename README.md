@@ -333,7 +333,7 @@ Free Pages needs a public repository (private repositories need a paid plan). Th
 
 - **Static data, no server.** The data changes monthly or quarterly, so versioned CSV files reviewed by a person beat live scraping. A wrong rate costs more trust than a stale one.
 - **Source on every number.** Each rate links to a `source_document` row and a page, and the app shows both next to the result.
-- **Reconcile or refuse.** If the buckets do not add up to the amount payable within Rs 1, the engine raises an error and the app asks for a recheck instead of showing a wrong split.
+- **Reconcile or refuse.** If the buckets do not add up to the amount payable within Rs 1, the engine raises an error and the engine raises an error. The app explains it in plain words and offers **Show the split anyway** (a gap of at most Rs 10 and 0.5 % is shown at once with a note). The difference is counted in the visible "Other lines" group and a note stays above the result, so nothing is hidden.
 - **Unmapped lines stay visible.** Lines we cannot classify go to an `unmapped` bucket, never guessed or merged out of sight.
 - **Bills stay on the phone.** The engine and the photo reader run on the device. Only the language and theme choice are saved, on that device.
 - **Units are cumulative.** A bill is priced on the total units (normal plus peak). The app leads with the total and keeps the peak and normal split optional.

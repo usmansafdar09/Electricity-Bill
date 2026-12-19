@@ -29,6 +29,17 @@ export class ReconcileError extends Error {
   }
 }
 
+/**
+ * A mismatch this small (at most Rs 10 and at most 0.5 % of the amount payable) is almost always a
+ * misread digit or a stray line, so the split is shown with a note instead of being refused.
+ * `diff` = payable - expected payable (paise), as carried by ReconcileError.
+ */
+export const SMALL_GAP_PAISE = 1000;
+export function isSmallGap(diff: number, payable: number): boolean {
+  const gap = Math.abs(diff);
+  return gap <= SMALL_GAP_PAISE && gap <= payable * 0.005;
+}
+
 /** No NEPRA component rates for this DISCO and date. */
 export class RatesError extends Error {}
 

@@ -2,7 +2,7 @@ import "./style.css";
 import { initTheme } from "./theme";
 import { getLang, initialLang, setLang, t, type Key, type Lang } from "./i18n";
 import {
-  RatesError, ReconcileError, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, mismatchHints, rupeeHundred,
+  RatesError, ReconcileError, isSmallGap, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, mismatchHints, rupeeHundred,
   splitBill, toPaise,
   type ComponentRow, type ConsumerKind, type PeakWindow, type SlabCheck, type TouCheck, type SplitResult, type TariffRow,
 } from "./engine";
@@ -95,7 +95,7 @@ type CheckState =
   | { t: "tou" }
   | { t: "touok"; c: TouCheck; off: number; peak: number; date: string }
   | { t: "ok"; c: SlabCheck; units: number };
-interface View { r: SplitResult; payable: number; units: number; date: string; check: CheckState; includeAmounts: boolean }
+interface View { r: SplitResult; payable: number; units: number; date: string; check: CheckState; includeAmounts: boolean; unexplained: number }
 type ErrState =
   | { t: "fix" }
   | { t: "text"; key: Key; vars?: Record<string, string | number> }
@@ -198,6 +198,11 @@ function renderError() {
       ul.append(el("li", undefined, text));
     }
     if (ul.childElementCount) errorEl.append(ul);
+    // A way forward: show the split anyway, with the difference counted under "Other lines".
+    const anyway = el("button", "secondary", t("err.anyway"));
+    anyway.type = "button";
+    anyway.addEventListener("click", () => { void onSubmit(new Event("submit"), true); });
+    errorEl.append(el("p", "err-help", t("err.anywayHelp", { amount: rs(Math.abs(s.e.diff)) })), anyway);
   }
   errorEl.hidden = false;
 }
@@ -219,7 +224,7 @@ function donut(r: SplitResult, rows: { key: BucketKey; label: string; pct: numbe
   svg.setAttribute("viewBox", "0 0 120 120");
   svg.setAttribute("role", "img");
   // Text alternative: every group with its share, so the chart is not colour-only.
-  svg.setAttribute("aria-label", t("donut.alt", { list: rows.map((x) => `${x.label} ${x.pct.toFixed(0)}%`).join(", ") }));
+  svg.setAttribute("aria-label", t("donut.alt", { list: rows.map((x) => `${x.label} ${Math.round(x.pct)}%`).join(", ") }));
   const R = 46, C = 2 * Math.PI * R;
   let offset = 0;
   for (const row of rows) {
@@ -373,6 +378,9 @@ function renderResult() {
   if (!view) { resultEl.hidden = true; outEl.classList.remove("has-content"); return; }
   const { r, payable, units, check, date } = view;
   const { keys, base } = activeBuckets(r);
+  // The entered lines did not match the amount payable: say so, and where the difference was put.
+  if (view.unexplained)
+    resultEl.append(el("p", "gap-note", t(view.unexplained < 0 ? "gap.over" : "gap.short", { amount: rs(Math.abs(view.unexplained)) })));
   const rows = keys.map((b) => ({
     key: b.key, kind: b.kind, label: t(`b.${b.key}` as Key), short: t(`s.${b.key}` as Key),
     pct: (r.buckets[b.key] / base) * 100,
@@ -386,7 +394,7 @@ function renderResult() {
     const li = el("li");
     const sw = el("i");
     sw.style.background = cssColor(row.key);
-    li.append(sw, el("span", undefined, row.short), el("b", undefined, `${row.pct.toFixed(0)}%`));
+    li.append(sw, el("span", undefined, row.short), el("b", undefined, `${Math.round(row.pct)}%`));
     legend.append(li);
   }
   summary.append(legend);
@@ -649,7 +657,8 @@ function checkFor(date: string, units: number, billed: number, kind: ConsumerKin
   }
 }
 
-async function onSubmit(e: Event) {
+/** `accept`: the person chose to see the split although the lines do not match the amount payable. */
+async function onSubmit(e: Event, accept = false) {
   e.preventDefault();
   errState = null;
   view = null;
@@ -681,16 +690,26 @@ async function onSubmit(e: Event) {
     const rates = componentRates(data.components, "IESCO", asOf);
     const lines: Record<string, number> = {};
     for (const f of AMOUNT_FIELDS) if (f.name !== "cost" && f.name !== "payable") lines[labelText(f.name)] = money(f.name);
+    const compute = (extra: number) => splitBill({
+      energyCharge, rates, amountPayable,
+      fpaGroup: money("fpa") + money("gstFpa") + money("edFpa"),
+      adjustments: { fpa: money("fpa"), qta: money("qta") },
+      taxes: { total: money("taxes"), ed: money("ed"), gst: money("gst"), gstFpa: money("gstFpa"), edFpa: money("edFpa"), tv: money("tv") },
+      surcharge: money("surcharge"),
+      // `extra` is the part of the amount payable that the entered lines do not explain (0 when they match).
+      unmapped: { other: money("other"), unexplained: extra },
+    });
     try {
-      const r = splitBill({
-        energyCharge, rates, amountPayable,
-        fpaGroup: money("fpa") + money("gstFpa") + money("edFpa"),
-        adjustments: { fpa: money("fpa"), qta: money("qta") },
-        taxes: { total: money("taxes"), ed: money("ed"), gst: money("gst"), gstFpa: money("gstFpa"), edFpa: money("edFpa"), tv: money("tv") },
-        surcharge: money("surcharge"),
-        unmapped: { other: money("other") },
-      });
-      view = { r, payable: amountPayable, units, date: asOf,
+      let r: SplitResult, unexplained = 0;
+      try {
+        r = compute(0);
+      } catch (err) {
+        if (!(err instanceof ReconcileError)) throw err;
+        if (!accept && !isSmallGap(err.diff, err.payable)) throw err;
+        r = compute(err.diff);
+        unexplained = err.diff;
+      }
+      view = { r, payable: amountPayable, units, date: asOf, unexplained,
         check: tou ? touCheck(date, energyCharge) : units > 0 ? checkFor(date, units, energyCharge, kind) : { t: "none" }, includeAmounts: false };
       renderResult();
       if (!wide()) outEl.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -709,7 +728,7 @@ async function onSubmit(e: Event) {
   renderError();
   if (errState && !wide()) errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
 }
-form.addEventListener("submit", onSubmit);
+form.addEventListener("submit", (e) => { void onSubmit(e); });
 
 $("sample").addEventListener("click", () => {
   for (const [k, v] of Object.entries(SAMPLE)) {

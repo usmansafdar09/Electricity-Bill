@@ -131,6 +131,12 @@ If the buckets do not add up to the amount payable within Rs 1 (after the modell
 
 Lines the app cannot classify go to a visible **unmapped** bucket. They are never guessed and never hidden.
 
+**A way forward, never a dead end.** The engine still raises `ReconcileError`, but the screen does not stop there:
+
+- a small gap (at most Rs 10 and at most 0.5 % of the amount payable, see `isSmallGap`) is almost always a misread digit, so the split is shown at once with a yellow note saying how far apart the figures were;
+- a bigger gap shows a plain-language message, the hints above, and a **Show the split anyway** button;
+- in both cases the difference is counted in the visible **Other lines** group, and the note stays above the result, so a wrong entry is never hidden. The split is never silently adjusted.
+
 ### 6.2 Slab-rate check (ordinary meter)
 
 The "cost of electricity" on the bill is one rate times all units. The guide lists a rate per slab. For an unprotected consumer the app picks the slab holding the **total** units and applies that rate to **all** units, then compares it with the billed cost. A difference means "recheck the bill month, the protected status and the units". It is a prompt, not proof of a billing error. Fixed charges and protected-consumer rules are not checked.
