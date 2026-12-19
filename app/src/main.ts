@@ -2,12 +2,12 @@ import "./style.css";
 import { initTheme } from "./theme";
 import { getLang, initialLang, setLang, t, type Key, type Lang } from "./i18n";
 import {
-  RatesError, ReconcileError, isSmallGap, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, mismatchHints, rupeeHundred,
+  RatesError, ReconcileError, TOLERANCE_PAISE, isSmallGap, linesGap, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, mismatchHints, rupeeHundred,
   splitBill, toPaise,
   type ComponentRow, type ConsumerKind, type PeakWindow, type SlabCheck, type TouCheck, type SplitResult, type TariffRow,
 } from "./engine";
 import { formatAmountLive, parseAmount, validateAmount, type FieldError } from "./inputs";
-import { chartMonths, historyGaps, parseBillPasses, ratesDate, summarize, type BillSummary, type ParsedBill } from "./billparse";
+import { chartMonths, historyGaps, parseBillPasses, payableAgrees, ratesDate, summarize, unitsAgree, type BillSummary, type ParsedBill } from "./billparse";
 import { makeShareImage, shareOrDownload, type ShareImageData } from "./share";
 
 interface AppData {
@@ -658,6 +658,17 @@ function checkFor(date: string, units: number, billed: number, kind: ConsumerKin
 }
 
 /** `accept`: the person chose to see the split although the lines do not match the amount payable. */
+/** The entered lines as the split takes them (everything except the rates and the unmapped lines). */
+function lineInput() {
+  return {
+    energyCharge: money("cost"), amountPayable: money("payable"),
+    fpaGroup: money("fpa") + money("gstFpa") + money("edFpa"),
+    adjustments: { fpa: money("fpa"), qta: money("qta") },
+    taxes: { total: money("taxes"), ed: money("ed"), gst: money("gst"), gstFpa: money("gstFpa"), edFpa: money("edFpa"), tv: money("tv") },
+    surcharge: money("surcharge"),
+  };
+}
+
 async function onSubmit(e: Event, accept = false) {
   e.preventDefault();
   errState = null;
@@ -691,11 +702,7 @@ async function onSubmit(e: Event, accept = false) {
     const lines: Record<string, number> = {};
     for (const f of AMOUNT_FIELDS) if (f.name !== "cost" && f.name !== "payable") lines[labelText(f.name)] = money(f.name);
     const compute = (extra: number) => splitBill({
-      energyCharge, rates, amountPayable,
-      fpaGroup: money("fpa") + money("gstFpa") + money("edFpa"),
-      adjustments: { fpa: money("fpa"), qta: money("qta") },
-      taxes: { total: money("taxes"), ed: money("ed"), gst: money("gst"), gstFpa: money("gstFpa"), edFpa: money("edFpa"), tv: money("tv") },
-      surcharge: money("surcharge"),
+      ...lineInput(), rates,
       // `extra` is the part of the amount payable that the entered lines do not explain (0 when they match).
       unmapped: { other: money("other"), unexplained: extra },
     });
@@ -756,6 +763,134 @@ function say(key: Key | null, bad = false, vars?: Record<string, number>) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// "Check what we read": after a photo, say which figures the bill's own numbers back up
+// ---------------------------------------------------------------------------
+type Verdict = "ok" | "check" | "missing";
+type UnitsWhy = "history" | "tariff" | "differs" | "partial" | "none";
+interface ReadCheck {
+  units: Verdict; unitsWhy: UnitsWhy; tableUnits?: number;
+  payable: Verdict; payableWhy: "late" | "lines" | "none";
+  lines: Verdict; gap: number; // paise, payable minus what the lines add up to
+  photoUrl?: string;
+}
+type ReadCard = { t: "check"; c: ReadCheck; tips?: boolean } | { t: "tips" };
+let readCard: ReadCard | null = null;
+let photoUrl: string | undefined; // the person's own photo, kept in memory only so they can compare; never uploaded
+
+const readCheckEl = $<HTMLElement>("read-check");
+const AMOUNT_NAMES = AMOUNT_FIELDS.map((f) => f.name);
+
+/** Mark boxes the person should look at again; typing in a box clears its mark. */
+function setDoubt(names: string[]) {
+  for (const n of [...AMOUNT_NAMES, "units"]) inputOf(n).classList.toggle("doubt", names.includes(n) && inputOf(n).value !== "");
+}
+for (const n of [...AMOUNT_NAMES, "units"]) inputOf(n).addEventListener("input", () => inputOf(n).classList.remove("doubt"));
+
+/** Does the tariff guide agree with these units and this cost? Only a clear match counts as backing. */
+function tariffBacksUnits(units: number): boolean {
+  const date = inputOf("date").value;
+  const cost = money("cost");
+  if (!date || cost <= 0) return false;
+  const kindValue = kindSel.value;
+  const st = kindValue === "tou" ? touCheck(date, cost) : checkFor(date, units, cost, kindValue as ConsumerKind);
+  return (st.t === "ok" && st.c.status === "matches") || (st.t === "touok" && st.c.status === "consistent");
+}
+
+function readCheckFor(p: ParsedBill): ReadCheck {
+  const input = lineInput();
+  const haveLines = input.energyCharge > 0 && input.amountPayable > 0;
+  const gap = haveLines ? linesGap(input) : 0;
+  const lines: Verdict = !haveLines ? "missing" : Math.abs(gap) <= TOLERANCE_PAISE ? "ok" : "check";
+
+  let units: Verdict = "missing", unitsWhy: UnitsWhy = "none", tableUnits: number | undefined;
+  if (p.units !== undefined) {
+    const a = unitsAgree(p);
+    tableUnits = a.tableUnits;
+    if (a.result === "yes") { units = "ok"; unitsWhy = "history"; }
+    else if (a.result === "no") { units = "check"; unitsWhy = "differs"; }
+    else if (tariffBacksUnits(p.units)) { units = "ok"; unitsWhy = "tariff"; }
+    else if (p.unitsPartial) { units = "check"; unitsWhy = "partial"; }
+    else units = "check";
+  }
+
+  const late = payableAgrees(p);
+  let payable: Verdict = "missing", payableWhy: ReadCheck["payableWhy"] = "none";
+  if (p.payable !== undefined) {
+    if (late === "yes") { payable = "ok"; payableWhy = "late"; }
+    else if (lines === "ok") { payable = "ok"; payableWhy = "lines"; }
+    else payable = "check";
+  }
+  return { units, unitsWhy, tableUnits, payable, payableWhy, lines, gap };
+}
+
+function renderReadCheck() {
+  readCheckEl.replaceChildren();
+  if (!readCard) { readCheckEl.hidden = true; return; }
+  readCheckEl.hidden = false;
+  const tips = () => {
+    readCheckEl.append(el("p", "rc-title rc-tips-title", t("rc.tips.title")));
+    const ul = el("ul", "rc-tips");
+    for (const k of ["rc.tip1", "rc.tip2", "rc.tip3", "rc.tip4"] as const) ul.append(el("li", undefined, t(k)));
+    readCheckEl.append(ul);
+  };
+  if (readCard.t === "tips") { tips(); return; }
+  const c = readCard.c;
+  readCheckEl.append(el("p", "rc-title", t("rc.title")), el("p", "rc-sub", t("rc.sub")));
+  const pill = (v: Verdict) => el("span", `pill ${v === "ok" ? "ok" : v === "check" ? "warn" : "other"}`, t(`rc.${v}` as Key));
+  const row = (label: Key, value: string, v: Verdict, why: string) => {
+    const r = el("div", "rc-row");
+    const top = el("div", "rc-top");
+    top.append(el("span", "rc-label", t(label)), el("b", "rc-value", value), pill(v));
+    r.append(top);
+    if (why) r.append(el("p", "rc-why", why));
+    return r;
+  };
+  const uText =
+    c.units === "missing" ? t("rc.why.missing")
+    : c.unitsWhy === "history" ? t("rc.why.history")
+    : c.unitsWhy === "tariff" ? t("rc.why.tariff")
+    : c.unitsWhy === "differs" ? t("rc.why.differs", { n: c.tableUnits ?? 0 })
+    : c.unitsWhy === "partial" ? t("rc.why.partial")
+    : t("rc.why.none");
+  const pText =
+    c.payable === "missing" ? t("rc.why.missing")
+    : c.payableWhy === "late" ? t("rc.why.late")
+    : c.payableWhy === "lines" ? t("rc.why.add")
+    : t("rc.why.compare");
+  const lText =
+    c.lines === "missing" ? t("rc.why.missing")
+    : c.lines === "ok" ? t("rc.why.add")
+    : t(c.gap < 0 ? "rc.why.gapOver" : "rc.why.gapShort", { amount: rs(Math.abs(c.gap)) }) + " " + t("rc.why.compare");
+  const val = (n: string) => inputOf(n).value || "-";
+  readCheckEl.append(
+    row("rc.units", val("units"), c.units, uText),
+    row("rc.payable", val("payable") === "-" ? "-" : "Rs " + val("payable"), c.payable, pText),
+    row("rc.lines", "", c.lines, lText),
+  );
+  if (photoUrl) {
+    const det = el("details", "rc-photo");
+    det.append(el("summary", undefined, t("rc.photo")));
+    const img = el("img");
+    img.src = photoUrl;
+    img.alt = "";
+    img.addEventListener("error", () => det.remove());
+    const gone = el("button", "secondary", t("rc.photoGone"));
+    gone.type = "button";
+    gone.addEventListener("click", () => { dropPhoto(); renderReadCheck(); });
+    det.append(el("p", "rc-note", t("rc.photoNote")), img, gone);
+    readCheckEl.append(det);
+  }
+  if (readCard.tips) tips();
+}
+
+/** Forget the person's photo: it only ever lived in this page's memory. */
+function dropPhoto() {
+  if (photoUrl) URL.revokeObjectURL(photoUrl);
+  photoUrl = undefined;
+}
+window.addEventListener("pagehide", dropPhoto);
+
 const groupNum = (n: number) =>
   n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 
@@ -768,7 +903,7 @@ function fillFrom(p: ParsedBill) {
   // value or time-of-use choice can carry over into a single-meter bill (or any bill that reads less).
   for (const n of [...AMOUNT_FIELDS.map((f) => f.name), "units", "offUnits", "peakUnits", "date"]) {
     const el = form.elements.namedItem(n) as HTMLInputElement | null;
-    if (el) { el.value = ""; el.classList.remove("filled"); }
+    if (el) { el.value = ""; el.classList.remove("filled", "doubt"); }
   }
   if (kindBeforePhoto !== undefined && kindSel.value === "tou") kindSel.value = kindBeforePhoto;
   kindBeforePhoto = undefined;
@@ -797,6 +932,7 @@ photo.addEventListener("change", async () => {
   const file = photo.files?.[0];
   if (!file) return;
   say(null);
+  readCard = null; dropPhoto(); renderReadCheck(); setDoubt([]);
   progressBox.hidden = false;
   progressFill.style.width = "0%";
   progressText.textContent = t("upload.loading");
@@ -826,17 +962,26 @@ photo.addEventListener("change", async () => {
     // Count only the amounts the split needs; dates and history alone are not enough.
     const core = ["cost", "payable", "units", "fpa", "qta", "taxes", "ed", "gst", "gstFpa", "edFpa", "tv", "surcharge"] as const;
     const found = core.filter((k) => parsed[k] !== undefined).length;
-    if (found === 0 && parsed.history.length === 0) { say("upload.none", true); return; }
+    if (found === 0 && parsed.history.length === 0) { say("upload.none", true); readCard = { t: "tips" }; renderReadCheck(); return; }
     fillFrom(parsed);
     summaryState = summarize(parsed);
     renderSummary(); // hidden when there is nothing to say
     const needed = parsed.cost === undefined || parsed.payable === undefined;
-    if (found < 4 || needed) say("upload.partial", true, { n: found });
+    await loaded;
+    const check = readCheckFor(parsed);
+    photoUrl = URL.createObjectURL(file);
+    readCard = { t: "check", c: check };
+    // Boxes to look at again: the units when they are not backed up, every filled amount when the lines do not add up.
+    setDoubt([...(check.units === "check" ? ["units"] : []), ...(check.lines === "check" ? AMOUNT_NAMES : [])]);
+    renderReadCheck();
+    if (found < 4 || needed) { say("upload.partial", true, { n: found }); readCard = { t: "check", c: check, tips: true }; renderReadCheck(); }
     else if (parsed.units === undefined) say("upload.noUnits", true);
+    else if (check.units === "ok" && check.payable === "ok" && check.lines === "ok") say("upload.allok");
     else say("upload.done");
     if (!wide() && !summaryEl.hidden) summaryEl.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch {
     say("upload.fail", true);
+    readCard = { t: "tips" }; renderReadCheck();
   } finally {
     progressBox.hidden = true;
     photo.value = ""; // forget the file
@@ -848,6 +993,7 @@ photo.addEventListener("change", async () => {
 // ---------------------------------------------------------------------------
 function refreshAll() {
   for (const n of Object.keys(fieldErr)) paintField(n);
+  renderReadCheck();
   renderError();
   renderSummary();
   renderResult();

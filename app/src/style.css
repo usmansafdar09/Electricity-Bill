@@ -222,6 +222,7 @@ html[dir="rtl"] input[type=date] { text-align: right; }
 .or { text-align: center; color: var(--muted); font-size: .85rem; margin: 6px 0 10px; display: flex; align-items: center; gap: 10px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--silver); }
 input.filled { border-color: var(--blue); background-image: linear-gradient(var(--ice), var(--ice)); background-color: var(--ice); }
+input.doubt, input.filled.doubt { border-color: var(--warn-ink); background-image: linear-gradient(var(--warn-bg), var(--warn-bg)); background-color: var(--warn-bg); }
 
 /* Field messages */
 .msg { color: var(--err-ink); background: var(--err-bg); font-size: .82rem; margin: 2px 0 6px; padding: 4px 10px; border-radius: 8px; }
@@ -343,3 +344,19 @@ details.help p { margin: 6px 0 0; color: var(--ink); }
 .src-list .src-line { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 .src-line a { color: var(--accent); }
 .src-line .pg { display: inline-block; margin-inline-start: .5em; white-space: nowrap; }
+
+/* "Check what we read" card shown under the photo upload */
+.read-check { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--ice); color: var(--head); }
+.rc-title { margin: 0; font-weight: 700; }
+.rc-sub { margin: 4px 0 8px; font-size: .85rem; color: var(--muted); }
+.rc-row { padding: 8px 0; border-top: 1px solid var(--silver); }
+.rc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rc-label { flex: 1 1 8rem; font-size: .9rem; }
+.rc-value { font-variant-numeric: tabular-nums; }
+.rc-why { margin: 4px 0 0; font-size: .82rem; color: var(--muted); }
+.rc-tips { margin: 6px 0 0; padding-inline-start: 1.2em; font-size: .88rem; }
+.rc-photo { margin-top: 10px; border-top: 1px solid var(--silver); padding-top: 8px; }
+.rc-photo summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.rc-photo img { display: block; max-width: 100%; margin: 8px 0; border-radius: 8px; }
+.rc-note { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
+.rc-tips-title { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--silver); }

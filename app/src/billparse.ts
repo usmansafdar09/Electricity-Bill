@@ -127,6 +127,26 @@ export function historyGaps(history: { month: string }[]): number {
   return ms[ms.length - 1] - ms[0] + 1 - new Set(ms).size;
 }
 
+/** Whether another part of the bill backs up a figure that was read: yes, no (it disagrees), or nothing to compare with. */
+export type Agreement = "yes" | "no" | "unknown";
+
+/**
+ * The units read from the meter table against the bill's own 12-month table for the same month. The two are
+ * printed separately, so when they match, a misread digit in either is very unlikely.
+ */
+export function unitsAgree(p: Pick<ParsedBill, "units" | "billMonth" | "history">): { result: Agreement; tableUnits?: number } {
+  if (p.units === undefined || !p.billMonth) return { result: "unknown" };
+  const row = p.history.find((h) => h.month === p.billMonth);
+  if (!row || row.units <= 0) return { result: "unknown" };
+  return { result: row.units === p.units ? "yes" : "no", tableUnits: row.units };
+}
+
+/** The amount payable against the printed late-payment amount: payable + late surcharge should equal the after-due amount. */
+export function payableAgrees(p: Pick<ParsedBill, "payable" | "payableAfter" | "lateSurcharge">): Agreement {
+  if (p.payable === undefined || p.payableAfter === undefined || p.lateSurcharge === undefined) return "unknown";
+  return Math.abs(p.payable + p.lateSurcharge - p.payableAfter) <= 1 ? "yes" : "no";
+}
+
 /** GST on its own line, not "GST on FPA" and not the "GST No." registration number. */
 function gstAmount(text: string): number | undefined {
   for (const m of text.matchAll(new RegExp(String.raw`(?<![A-Za-z])gst(?!\s*(?:on|no))` + GAP + NUM, "gi"))) {

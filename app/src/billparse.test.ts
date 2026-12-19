@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeParsed, parseBill, chartMonths, historyGaps, parseBillPasses, ratesDate, summarize } from "./billparse";
+import { mergeParsed, parseBill, chartMonths, historyGaps, parseBillPasses, ratesDate, summarize, unitsAgree, payableAgrees } from "./billparse";
 
 // Synthetic text shaped like the OCR output of the sample bill layout.
 // No names, addresses or ID numbers: those are never parsed.
@@ -363,5 +363,25 @@ describe("ratesDate: rates follow the bill month, not the issue date", () => {
   it("handles the year boundary and ordinary months", () => {
     expect(ratesDate("2026-01-09", "2025-12")).toBe("2025-12-15");
     expect(ratesDate("2026-03-02", "2026-02")).toBe("2026-02-15");
+  });
+});
+
+describe("figures backed up by the bill itself", () => {
+  const hist = [{ month: "2026-10", units: 104, bill: 0, paid: 0 }, { month: "2026-11", units: 89, bill: 0, paid: 0 }];
+  it("units agree when the 12-month table shows the same number for the bill month", () => {
+    expect(unitsAgree({ units: 89, billMonth: "2026-11", history: hist })).toEqual({ result: "yes", tableUnits: 89 });
+  });
+  it("units disagree, and the table's value is returned, when a digit was misread", () => {
+    expect(unitsAgree({ units: 69, billMonth: "2026-11", history: hist })).toEqual({ result: "no", tableUnits: 89 });
+  });
+  it("is unknown when there is nothing to compare with", () => {
+    expect(unitsAgree({ units: 89, billMonth: "2026-12", history: hist }).result).toBe("unknown");
+    expect(unitsAgree({ units: 89, history: hist }).result).toBe("unknown");
+    expect(unitsAgree({ billMonth: "2026-11", history: hist }).result).toBe("unknown");
+  });
+  it("payable agrees with the late-payment amounts, and flags one that does not", () => {
+    expect(payableAgrees({ payable: 6937, lateSurcharge: 268, payableAfter: 7205 })).toBe("yes");
+    expect(payableAgrees({ payable: 6837, lateSurcharge: 268, payableAfter: 7205 })).toBe("no");
+    expect(payableAgrees({ payable: 6937 })).toBe("unknown");
   });
 });

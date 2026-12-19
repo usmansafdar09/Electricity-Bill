@@ -122,6 +122,16 @@ export interface SplitResult {
 }
 
 /**
+ * How far the amount payable is from what the entered lines add up to, in paise (payable minus the
+ * expected payable): the same sum `splitBill` checks, without needing rates. 0 means an exact match.
+ */
+export function linesGap(i: Omit<SplitInput, "rates">): number {
+  const total = i.energyCharge + sumPaise(i.adjustments) + sumPaise(i.taxes) + (i.surcharge ?? 0) + sumPaise(i.unmapped);
+  const fpa = i.fpaGroup ?? 0;
+  return i.amountPayable - (ceilRupee(total - fpa) + ceilRupee(fpa));
+}
+
+/**
  * Bucket split, checked against the amount payable (reconcile-or-refuse).
  *
  * ROUNDING: IESCO rounds two sub-totals UP to the next rupee: the current

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  ReconcileError, RatesError, isSmallGap, apportion, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, findSlab, mismatchHints, rupeeHundred, splitBill, toPaise,
+  ReconcileError, RatesError, isSmallGap, linesGap, apportion, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, findSlab, mismatchHints, rupeeHundred, splitBill, toPaise,
   type ComponentRow, type TariffRow,
 } from "./engine";
 
@@ -150,6 +150,21 @@ describe("showing the split despite a mismatch", () => {
       const r = splitBill(input(payable, diff));
       expect(r.gap).toBeLessThanOrEqual(100);
       expect(r.buckets.unmapped).toBe(300 + diff);
+    }
+  });
+});
+
+describe("linesGap", () => {
+  const rates = componentRates(rows, "IESCO", "2026-06-15");
+  const lines = { energyCharge: 1000000, taxes: { total: 150000 }, adjustments: { fpa: 4000 }, fpaGroup: 4000 };
+  it("is 0 when the lines match the bill, including the bill's round-up", () => {
+    expect(linesGap({ ...lines, amountPayable: 1154000 })).toBe(0);
+  });
+  it("is the same number splitBill puts on its error, so the two can never disagree", () => {
+    for (const payable of [1154000 - 400, 1154000 + 2500, 1100000]) {
+      let diff = NaN;
+      try { splitBill({ ...lines, rates, amountPayable: payable }); } catch (e) { diff = (e as ReconcileError).diff; }
+      expect(linesGap({ ...lines, amountPayable: payable })).toBe(diff);
     }
   });
 });
