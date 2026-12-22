@@ -4,11 +4,13 @@
  * PRIVACY: the photo is read in the browser. The OCR engine and language data
  * are served from this app (public/ocr), not from a third party, and the image
  * and the recognised text are never sent anywhere or stored.
- * The engine is loaded only when someone uploads a photo.
+ * The engine is loaded only when someone uploads a photo or PDF.
  *
  * Passes run one at a time and stop as soon as the caller says the amounts are complete,
  * so a clear photo finishes quickly and only a hard photo pays for the extra passes.
  */
+
+import { isPdf, openPdf } from "./pdf";
 
 interface Raster { w: number; h: number; grey: Float32Array }
 
@@ -181,6 +183,21 @@ export async function readBillText(
   enough: (texts: string[]) => boolean = () => false,
 ): Promise<string[]> {
   const texts: string[] = [];
+  if (isPdf(file)) {
+    // A PDF made by a computer carries its own text, which is exact: use it first. Only when that text is
+    // missing or not enough (a scanned PDF) is the first page drawn as an image and read like a photo below.
+    const pdf = await openPdf(file, abs("./ocr/pdf/pdf.worker.min.mjs"));
+    try {
+      if (pdf.text.trim()) {
+        texts.push(pdf.text);
+        if (enough(texts)) return texts;
+      }
+      file = await pdf.firstPageImage();
+    } finally {
+      await pdf.close();
+    }
+    onProgress(0.02);
+  }
   // A. PaddleOCR. A failure here is not fatal: Tesseract takes over.
   try {
     const color = await loadColor(file);

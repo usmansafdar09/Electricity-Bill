@@ -22,6 +22,8 @@ const files = [
   [join(nm, "@gutenye", "ocr-models", "assets", "ppocr_keys_v1.txt"), join(out, "paddle", "keys.txt")],
   [join(nm, "onnxruntime-web", "dist", "ort-wasm-simd.wasm"), join(out, "ort", "ort-wasm-simd.wasm")],
   [join(nm, "onnxruntime-web", "dist", "ort-wasm.wasm"), join(out, "ort", "ort-wasm.wasm")],
+  // PDF reader worker (bills uploaded as a PDF). The reader itself is bundled by Vite.
+  [join(nm, "pdfjs-dist", "legacy", "build", "pdf.worker.min.mjs"), join(out, "pdf", "pdf.worker.min.mjs")],
 ];
 
 for (const [from, to] of files) {

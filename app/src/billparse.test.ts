@@ -385,3 +385,47 @@ describe("figures backed up by the bill itself", () => {
     expect(payableAgrees({ payable: 6937 })).toBe("unknown");
   });
 });
+
+// A two-register (peak / off-peak) meter prints two rows stacked inside one table; each OCR reader lays the
+// cells out differently. Every layout below came from one phone photo of the same bill (259 normal + 43 peak).
+describe("stacked two-register meter table", () => {
+  const layouts: Record<string, string> = {
+    "readings of both rows merged on one line": `METER INFO
+METER NO MF PREVIOUS READING PRESENT READING UNITS AFTERDUE PAYABLE Till 07-JAN-27 After 07-JAN-27
+3-P533886 533886 770 1029 259 43 DATE 18,116 18,811
+160 203
+TEXT Reference No to 8118
+BILL CHARGES BREAKDOWN(RS.)`,
+    "each row's cells wrapped onto the next line": `METER INFO
+METER NO MF PREVIOUS READING PRESENT READING UNITS PAYABLE
+3-P 533886 1 259 AFTER DUE Till 07-JAN-27 After 07-JAN-27
+770 1029 DATE 18,116 18,811
+533886 1 43
+160 203
+BILL CHARGES BREAKDOWN (RS)`,
+    "second row complete, first row complete": `METER NO MF PREVIOUS READING PRESENT READING UNITS
+3-P 533886 1 770 1029 259
+533886 1 160 203 43
+BILL CHARGES BREAKDOWN (RS)`,
+  };
+  for (const [name, text] of Object.entries(layouts)) {
+    it(`reads 259 + 43 when the ${name}`, () => {
+      const p = parseBill(text);
+      expect(p.registers).toEqual([259, 43]);
+      expect(p).toMatchObject({ units: 302, offPeakUnits: 259, peakUnits: 43 });
+    });
+  }
+  it("does not take a unit count as a reading (259 to 1029 is not 770 units)", () => {
+    expect(parseBill(layouts["each row's cells wrapped onto the next line"]).registers).not.toContain(770);
+  });
+  it("reads both rows even when one reader loses the first row's readings", () => {
+    const lost = `METER NO MF PREVIOUS READING PRESENT READING UNITS
+3-P 533886 1 259
+533886 1 160 203 43
+BILL CHARGES BREAKDOWN (RS)`;
+    const both = layouts["readings of both rows merged on one line"];
+    const m = parseBillPasses([lost, both]);
+    expect(m).toMatchObject({ units: 302, offPeakUnits: 259, peakUnits: 43 });
+    expect(m.unitsPartial).toBeFalsy();
+  });
+});

@@ -252,7 +252,61 @@ function parseRegisters(text: string): number[] {
       }
     }
   }
-  return out.slice(0, 4);
+  // Stacked rows (a time-of-use meter prints two rows inside one table, so OCR may merge or reorder their cells):
+  // the row-by-row reading above can then miss one row. Scan the whole meter section instead; it is trusted only
+  // where the numbers prove themselves, and it replaces the row reading only when it finds more registers.
+  const scanned = registersFromMeterSection(rows);
+  return (scanned.length > out.length ? scanned : out).slice(0, 4);
+}
+
+/**
+ * Registers found in the meter section ("METER NO" ... up to the charges table) by checking numbers against each
+ * other: two readings count only when (present - previous) x MF is also printed in the section as the UNITS cell.
+ * Dates, amounts with thousands commas and the repeated meter number cannot satisfy that, so they are never mistaken
+ * for readings. Rows come out top to bottom (by where the previous reading sits).
+ */
+function registersFromMeterSection(rows: string[]): number[] {
+  const start = rows.findIndex((l) => /meter\s*(?:no|info)/i.test(l));
+  if (start < 0) return [];
+  let end = Math.min(rows.length, start + 10);
+  for (let i = start + 1; i < end; i++) if (/charges\s*breakdown|bill\s*charges|total\s*electricity/i.test(rows[i])) { end = i; break; }
+  const nums: number[] = [];
+  for (const line of rows.slice(start, end)) {
+    const clean = fixDigitLookalikes(line)
+      .replace(/\d{1,2}\s*-\s*[A-Za-z]{3}\s*-\s*\d{2,4}/g, " ") // dates
+      .replace(/\d{1,3}(?:,\d{3})+(?:\.\d+)?/g, " ") // amounts such as 18,116
+      .replace(/\d+\.\d+/g, " "); // percentages and decimals
+    for (const m of clean.matchAll(/(?<![\d.])\d+(?![\d.])/g)) nums.push(Number(m[0]));
+  }
+  // Every way the numbers can fit "previous, present, units", then the most natural ones first: readings that sit
+  // side by side beat readings with a number between them. A printed number is one thing only (a reading or a
+  // units cell), so "259 ... 1029" cannot claim 770 as its units when 770 -> 1029 already accounts for 259.
+  const cands: { i: number; j: number; k: number; units: number }[] = [];
+  for (let i = 0; i < nums.length; i++) {
+    const a = nums[i];
+    if (a < 100 || a >= 1e7) continue; // a reading, not a small cell (MF, units) and not a 7+ digit meter number
+    for (let j = i + 1; j <= i + 3 && j < nums.length; j++) {
+      const b = nums[j];
+      if (b <= a || b >= 1e7 || b - a > 3000) continue;
+      const find = (u: number) => nums.findIndex((x, k) => k !== i && k !== j && x === u);
+      let k = find(b - a), units = b - a;
+      if (k < 0) {
+        for (const mf of nums) {
+          if (mf > 1 && mf <= 1000 && (k = find((b - a) * mf)) >= 0) { units = (b - a) * mf; break; }
+        }
+      }
+      if (k >= 0) cands.push({ i, j, k, units });
+    }
+  }
+  cands.sort((x, y) => (x.j - x.i) - (y.j - y.i) || x.i - y.i);
+  const used = new Set<number>();
+  const found: { at: number; units: number }[] = [];
+  for (const c of cands) {
+    if (used.has(c.i) || used.has(c.j) || used.has(c.k)) continue;
+    used.add(c.i); used.add(c.j); used.add(c.k);
+    found.push({ at: c.i, units: c.units });
+  }
+  return found.sort((x, y) => x.at - y.at).map((f) => f.units);
 }
 
 /** "Till 07-DEC-26 7,205" and "After 07-DEC-26 7,472": the two late-payment amounts. */

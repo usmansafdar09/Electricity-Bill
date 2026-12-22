@@ -8,6 +8,7 @@ import {
 } from "./engine";
 import { formatAmountLive, parseAmount, validateAmount, type FieldError } from "./inputs";
 import { chartMonths, historyGaps, parseBillPasses, payableAgrees, ratesDate, summarize, unitsAgree, type BillSummary, type ParsedBill } from "./billparse";
+import { isPdf, PdfOpenError } from "./pdf";
 import { makeShareImage, shareOrDownload, type ShareImageData } from "./share";
 
 interface AppData {
@@ -969,7 +970,7 @@ photo.addEventListener("change", async () => {
     const needed = parsed.cost === undefined || parsed.payable === undefined;
     await loaded;
     const check = readCheckFor(parsed);
-    photoUrl = URL.createObjectURL(file);
+    if (!isPdf(file)) photoUrl = URL.createObjectURL(file); // a PDF is not shown back: the person still has the file
     readCard = { t: "check", c: check };
     // Boxes to look at again: the units when they are not backed up, every filled amount when the lines do not add up.
     setDoubt([...(check.units === "check" ? ["units"] : []), ...(check.lines === "check" ? AMOUNT_NAMES : [])]);
@@ -979,8 +980,8 @@ photo.addEventListener("change", async () => {
     else if (check.units === "ok" && check.payable === "ok" && check.lines === "ok") say("upload.allok");
     else say("upload.done");
     if (!wide() && !summaryEl.hidden) summaryEl.scrollIntoView({ behavior: "smooth", block: "start" });
-  } catch {
-    say("upload.fail", true);
+  } catch (err) {
+    say(isPdf(file) && err instanceof PdfOpenError ? "upload.pdfFail" : "upload.fail", true);
     readCard = { t: "tips" }; renderReadCheck();
   } finally {
     progressBox.hidden = true;

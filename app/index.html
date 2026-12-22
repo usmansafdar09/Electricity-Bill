@@ -71,11 +71,11 @@
     <div class="layout">
     <div class="left">
       <section class="upload" aria-labelledby="up-title">
-        <h2 id="up-title" data-i18n="upload.title">Read my bill from a photo</h2>
+        <h2 id="up-title" data-i18n="upload.title">Read my bill from a photo or PDF</h2>
         <p class="hint" data-i18n="upload.body"></p>
         <label class="file-btn">
-          <input type="file" id="photo" accept="image/*" />
-          <span data-i18n="upload.btn">Choose a photo</span>
+          <input type="file" id="photo" accept="image/*,application/pdf,.pdf" />
+          <span data-i18n="upload.btn">Choose a photo or PDF</span>
         </label>
         <div id="progress" hidden>
           <div class="bar"><span id="progress-fill" style="width:0%"></span></div>
