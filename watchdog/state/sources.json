@@ -1,20 +1,20 @@
 {
  "iesco-news": {
   "baselined": true,
-  "fails": 1,
+  "fails": 2,
   "seen": [
    "6f00e0df7d44"
   ]
  },
  "iesco-tariff-guide": {
   "baselined": true,
-  "fails": 1,
+  "fails": 2,
   "header": null,
   "rows": []
  },
  "nepra-home": {
   "baselined": true,
-  "fails": 0,
+  "fails": 1,
   "seen": [
    "a1d764d102bc",
    "f5d52628f16f",
@@ -128,7 +128,7 @@
  },
  "nepra-news": {
   "baselined": true,
-  "fails": 0,
+  "fails": 1,
   "seen": [
    "b3a433df1f14",
    "f2b9a0a93a50",
