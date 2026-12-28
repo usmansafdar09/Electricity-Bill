@@ -46,7 +46,7 @@ photo or typed amounts
   [6] show the result, the checks, the sources, and the optional share picture
 ```
 
-### Worked example (the built-in "Try sample")
+### Worked example (the watchdog's sample bill)
 
 A sample bill with a cost of electricity of Rs 10,033 and 393 units:
 
@@ -155,7 +155,7 @@ Units are **cumulative**: a bill is priced on total units (normal plus peak). Th
 - A **summary** in plain words: total units, comparison with the 12-month average, a month-by-month units bar chart (each bar labelled, the current month highlighted, a dashed average line), the pay-by date and the late amount.
 - A **sources card**: the as-of line, which numbers are estimated and which are printed, and a document and page for each source.
 - **Share picture**: the split drawn as an image without name, address or numbers from the bill, shared or downloaded.
-- **English and Urdu** (right-to-left, Western digits in both), light, dark or system theme. Both choices are saved on the device and applied before the first paint, so there is no flash.
+- **English and Urdu** (right-to-left, Western digits in both), light (default), dark or system theme. Both choices are saved on the device and applied before the first paint, so there is no flash.
 - A **"How it works" page** (`architecture.html`): the pipeline, where things run, three flows (type a bill, photo, rate change), live figures read from `data.json`, the rules the app follows and what is not confirmed.
 
 ## 8. Privacy and honesty rules
@@ -180,7 +180,7 @@ The app is a snapshot: the rates are a file, and the file ages. The watchdog (`w
 
 1. **Source watch** (`sources.py`, config in `sources.json`): fetches IESCO's tariff guide page and NEPRA's news and home pages. For the tariff page it checks that every slab rate in our CSV is still printed there and fingerprints the tariff rows; for news pages it lists each *new* item matching a keyword. IESCO, determination, rebasing, tariff, time-of-use and surcharge items raise a warning; routine monthly or quarterly fuel adjustments are listed as information only (they are printed on the bill, so the app needs no change). The first run records a baseline and stays quiet.
 2. **Data health** (`health.py`): `data.json` exists and has every section; it equals what the CSV files build today; the NEPRA component rates cover today and do not run out within 45 days; the retail tariff is not over 180 days old; the rates are plausible; and the Python engine reconciles a known bill using the shipped rates.
-3. **Smoke test** (`smoke.py`): a real browser, driven by Playwright, uses a fresh build and the live site: every file both pages load is served, `data.json` parses, the OCR engine files exist, "Try sample" produces a split, Urdu makes the page right-to-left, the How it works page renders, there are no script errors, the service worker activates and has cached the app shell, and the deployed cache version matches the repo.
+3. **Smoke test** (`smoke.py`): a real browser, driven by Playwright, uses a fresh build and the live site: every file both pages load is served, `data.json` parses, the OCR engine files exist, a typed sample bill produces a split, Urdu makes the page right-to-left, the How it works page renders, there are no script errors, the service worker activates and has cached the app shell, and the deployed cache version matches the repo.
 
 **Alarm.** `notify.py` opens one GitHub issue per problem (labelled `watchdog`), adds a comment only if the detail changed, closes a health issue by itself when the check passes again, and leaves "something changed at the source" issues open for a person to review. An optional webhook posts a short message to Slack or Discord.
 
@@ -216,7 +216,7 @@ To publish, put the contents of `app/dist/` on any static host that serves HTTPS
 2. Edit the matching CSV in `data/reference/` and set `source_document_id` and the page.
 3. `npm run data`, then `python -m unittest discover -s tests` and `npm test`.
 4. Bump the cache version in `app/public/sw.js`.
-5. Open the app, try the sample and one real bill, and check the sources card.
+5. Open the app, try one real bill, and check the sources card.
 
 ## 11. What we did, in order
 

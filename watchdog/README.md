@@ -30,7 +30,7 @@ The app has no server and sends nothing home. That is a promise to users, so we 
 | `health-engine-smoke` | The Python engine reconciles a known bill using the shipped rates | critical | yes |
 | `smoke-<build\|live>-pages` / `-assets` | Both pages load and every file they reference is served | critical | yes |
 | `smoke-*-data` / `-ocr-assets` | `data.json` parses; the OCR engine files exist (photo reading) | critical | yes |
-| `smoke-*-sample-flow` | In a browser: "Try sample" shows a split with Capacity, Energy, Delivery | critical | yes |
+| `smoke-*-sample-flow` | In a browser: a typed sample bill shows a split with Capacity, Energy, Delivery | critical | yes |
 | `smoke-*-urdu` / `-architecture` | Urdu makes the page right-to-left; the How it works page renders | critical | yes |
 | `smoke-*-js-errors` | Any script error, console error or 4xx/5xx for our own files while using the app | critical | yes |
 | `smoke-*-sw` / `-offline-cache` | The service worker activates and has cached the app shell | warn | yes |
@@ -89,4 +89,4 @@ Edit `watchdog/sources.json`. A `news` source needs a `url`, `keywords`, and opt
 - The IESCO tariff page check assumes the rates are printed as text on that page. If the first run reports "no tariff table found", the page is built differently from what the checker expects: open it, and adjust `tariff_lines` in `sources.py` or the source entry.
 - NEPRA's site can be slow or block automated requests. A source is only reported unreachable after 3 runs in a row.
 - It cannot tell whether a published change applies to IESCO residential bills. It tells you something happened; you decide.
-- The browser test uses the built-in sample bill, not a photo. It checks that the OCR files exist, not that the reading is accurate.
+- The browser test types in a sample bill; it does not use a photo. It checks that the OCR files exist, not that the reading is accurate.

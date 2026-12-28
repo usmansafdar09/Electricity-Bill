@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#1060b0" id="theme-color" />
   <script>
-    /* Apply saved theme and language before first paint so there is no flash. No saved theme = follow the system. */
+    /* Apply saved theme and language before first paint so there is no flash. No saved theme = light. */
     try {
-      var m = localStorage.getItem("theme"); if (m === "light" || m === "dark") document.documentElement.dataset.theme = m;
+      var m = localStorage.getItem("theme"); if (m === "dark") document.documentElement.dataset.theme = m; else if (m === "system") delete document.documentElement.dataset.theme;
       var l = localStorage.getItem("lang"); if (l === "ur") { document.documentElement.lang = "ur"; document.documentElement.dir = "rtl"; }
     } catch (e) {}
   </script>
@@ -20,7 +20,7 @@
 <body>
   <a class="skip" href="#out" data-i18n="skip">Skip to results</a>
   <header class="hero"><div class="hero-inner">
-    <div class="brand"><span class="dot"></span><span data-i18n="app.brand">For IESCO bills</span><span class="spacer"></span>
+    <div class="brand"><span class="dot"></span><span data-i18n="app.brand">Electricity bills</span><span class="spacer"></span>
       <div class="seg lang" role="group" aria-label="Language" data-i18n-aria="lang.label">
         <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
         <button type="button" data-lang="ur" lang="ur" aria-pressed="false">اردو</button>
@@ -68,8 +68,6 @@
   </header>
   <main>
     <p class="notice"><strong data-i18n="notice.strong">Not an official IESCO app.</strong><span data-i18n="notice.body"> This is an independent tool. It is not made, endorsed or approved by IESCO, NEPRA or the Government of Pakistan. The colours are inspired by IESCO's logo only.</span></p>
-    <div class="layout">
-    <div class="left">
       <section class="upload" aria-labelledby="up-title">
         <h2 id="up-title" data-i18n="upload.title">Read my bill from a photo or PDF</h2>
         <p class="hint" data-i18n="upload.body"></p>
@@ -82,11 +80,14 @@
           <p id="progress-text" class="hint" aria-live="polite"></p>
         </div>
         <p id="upload-msg" class="upload-msg" role="status" hidden></p>
-        <div id="read-check" class="read-check" hidden></div>
       </section>
       <section id="summary" hidden aria-live="polite"></section>
-      <p class="or" data-i18n="upload.or">Or type the amounts below</p>
+      <button type="button" id="explain" class="explain" data-i18n="btn.explain" hidden>Explain my bill</button>
 
+    <!-- Folded unless something needs checking. Holds what was read from the photo and every box. -->
+    <details id="figures" class="figures">
+    <summary id="figures-label" data-i18n="fig.type">Or type the amounts</summary>
+    <div id="read-check" class="read-check" hidden></div>
     <form id="form" novalidate>
       <fieldset>
         <legend data-n="1" data-i18n="sec.1">Your bill</legend>
@@ -134,20 +135,14 @@
       </fieldset>
 
       <div class="row">
-        <button type="button" id="sample" class="secondary" data-i18n="btn.sample">Try sample</button>
-        <button type="submit" data-i18n="btn.split">Split my bill</button>
+        <button type="submit" data-i18n="btn.explain">Explain my bill</button>
       </div>
     </form>
-    </div>
+    </details>
 
-    <aside class="out" id="out" tabindex="-1">
+    <div class="out" id="out" tabindex="-1">
       <p id="error" role="alert" hidden></p>
       <section id="result" hidden aria-live="polite"></section>
-      <div id="placeholder">
-        <strong data-i18n="empty.title">Your split will appear here</strong>
-        <span data-i18n="empty.body">Enter the amounts from your bill, or tap "Try sample" to see how it works.</span>
-      </div>
-    </aside>
     </div>
   </main>
   <footer>

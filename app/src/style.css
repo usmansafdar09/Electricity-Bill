@@ -26,7 +26,7 @@
   --radius: 16px;
   --shadow: 0 6px 20px rgba(10, 61, 115, .10);
 }
-/* Dark theme: chosen explicitly (data-theme="dark") or by the system when no choice is saved. */
+/* Dark theme: chosen explicitly (data-theme="dark"), or by the device in system mode (no data-theme). */
 :root[data-theme="dark"] {
   --bg: #0b1622; --card: #132131; --ink: #e6edf5; --muted: #9db0c3;
   --ice: #1c2f44; --silver: #2e445c; --head: #d2e5fa; --accent: #79b8f2;
@@ -126,39 +126,28 @@ button:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
 @media (max-width: 400px) { .summary { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-/* Placeholder shown until a split exists */
-#placeholder { display: none; background: var(--card); border: 2px dashed var(--silver); border-radius: var(--radius);
-  padding: 28px 20px; text-align: center; color: var(--muted); }
-#placeholder strong { display: block; color: var(--head); margin-bottom: 6px; }
 .out { min-width: 0; }
-.out #error:not([hidden]) { margin-top: 0; margin-bottom: 12px; }
+.out #error:not([hidden]) { margin: 8px 0 12px; }
 
-/* Laptop: form on the left, split side by side on the right */
+/* One column on every screen: the explanation drops down under the button. */
+.explain { display: block; width: 100%; margin: 0 0 6px; color: #fff; background: linear-gradient(135deg, var(--blue), var(--navy)); box-shadow: 0 6px 16px rgba(16,96,176,.35); }
+.explain[hidden] { display: none; }
+.figures > summary { cursor: pointer; text-align: center; color: var(--accent); font-weight: 600; padding: 12px; }
+.figures > .read-check { margin: 0 0 14px; }
+
+/* Laptop */
 @media (min-width: 760px) {
-  .hero-inner, main { max-width: 1100px; }
-  .hero { padding: 36px 0 90px; }
-  .hero-inner { padding-inline: 32px; }
+  .hero-inner, main { max-width: 640px; }
+  .hero { padding: 36px 20px 150px; }
   h1 { font-size: 2.2rem; }
   .lede { max-width: 48ch; }
-  main { padding: 0 32px 48px; margin-top: -56px; }
-  .layout { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 24px; align-items: start; }
+  main { padding: 0 16px 48px; margin-top: -56px; }
   .row { position: static; background: none; padding: 4px 0 0; }
-  #result { margin-top: 0; }
-  #placeholder { display: block; }
-  #result:not([hidden]) ~ #placeholder { display: none; }
   .summary { padding: 22px 20px; gap: 24px; }
   .donut { flex-basis: 190px; }
   .donut svg { width: 190px; height: 190px; }
   .legend { font-size: .9rem; }
   .legend li { padding: 5px 0; }
-}
-
-/* Narrow laptop / half-screen: stack the donut above its legend so nothing is clipped */
-@media (min-width: 760px) and (max-width: 1049px) {
-  .layout { grid-template-columns: minmax(300px, 360px) 1fr; gap: 16px; }
-  .summary { flex-direction: column; align-items: stretch; }
-  .donut { flex: none; align-self: center; }
-  .item .top { flex-wrap: wrap; }
 }
 
 /* Rate check card, notice, footer */
@@ -175,9 +164,8 @@ button:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
 select { width: 11em; padding: 10px 12px; border: 1.5px solid var(--silver); border-radius: 10px; font: inherit; background: var(--field); color: var(--ink); }
 select:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(16,96,176,.15); }
 .notice { background: var(--ice); border: 1px solid var(--silver); border-radius: 12px; padding: 10px 14px; font-size: .82rem; color: var(--head); margin: 0 0 14px; }
-footer { max-width: 1100px; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: .78rem; }
+footer { max-width: 640px; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: .78rem; }
 footer p { margin: 4px 0; }
-@media (min-width: 760px) { footer { padding: 0 32px 32px; } }
 
 /* Theme switch: segmented control with icons (system / light / dark) */
 .brand .spacer { flex: 1; }
@@ -192,7 +180,7 @@ footer p { margin: 4px 0; }
 }
 .seg button[aria-pressed="true"] { background: #fff; color: var(--hero-b); }
 .seg button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-.card, fieldset, .item, .summary, #placeholder, .notice, input, select { transition: background-color .25s, border-color .25s, color .25s; }
+.card, fieldset, .item, .summary, .notice, input, select { transition: background-color .25s, border-color .25s, color .25s; }
 
 .lang button { padding: 0 12px; font-size: .85rem; font-weight: 700; }
 .brand { flex-wrap: wrap; row-gap: 10px; }
@@ -219,8 +207,6 @@ html[dir="rtl"] input[type=date] { text-align: right; }
 .upload .bar > span { animation: none; transition: width .3s; background: var(--blue); }
 .upload-msg { margin: 10px 0 0; font-size: .9rem; padding: 8px 12px; border-radius: 10px; background: var(--ice); color: var(--head); }
 .upload-msg.bad { background: var(--err-bg); color: var(--err-ink); }
-.or { text-align: center; color: var(--muted); font-size: .85rem; margin: 6px 0 10px; display: flex; align-items: center; gap: 10px; }
-.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--silver); }
 input.filled { border-color: var(--blue); background-image: linear-gradient(var(--ice), var(--ice)); background-color: var(--ice); }
 input.doubt, input.filled.doubt { border-color: var(--warn-ink); background-image: linear-gradient(var(--warn-bg), var(--warn-bg)); background-color: var(--warn-bg); }
 
@@ -308,8 +294,6 @@ details.help p { margin: 6px 0 0; color: var(--ink); }
   .hundred { max-width: 100%; }
   .legend b { font-size: 1rem; }
 }
-
-.out.has-content #placeholder { display: none !important; }
 
 /* Landing animation: a power plant, three pylons and a home. Current runs along the line and lights the window. */
 .wire { position: absolute; right: 0; bottom: 64px; width: min(100%, 800px); height: auto; pointer-events: none; }

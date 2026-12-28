@@ -7,7 +7,7 @@ would meet it:
 
   1. every file the pages point to is really served (no 404s)
   2. data.json loads and parses; the OCR engine files exist (photo reading)
-  3. in a real browser: no script errors, "Try sample" gives a split, Urdu flips
+  3. in a real browser: no script errors, a typed sample bill gives a split, Urdu flips
      the page to right-to-left, the How it works page opens
   4. the service worker registers and has cached the app shell (offline support)
   5. optionally: the deployed service-worker version matches the repo
@@ -36,6 +36,13 @@ OCR_FILES = [
     "ocr/ort/ort-wasm-simd.wasm",
 ]
 EXPECT_WORDS = ["Capacity", "Energy", "Delivery"]  # words the English result must show
+# Format reference only (March 2023 IESCO bill, identifiers removed). Its lines add up to the
+# amount payable, so it exercises the whole calculator; the split itself is not a real 2026 one.
+SAMPLE_BILL = {
+    "date": "2026-06-15", "cost": "10,033", "payable": "15,652", "units": "393",
+    "fpa": "266.67", "qta": "1,262.16", "ed": "169", "gst": "2,334", "gstFpa": "46",
+    "edFpa": "4", "tv": "35", "surcharge": "1,501.26",
+}
 
 
 def smoke_keys(label: str) -> list[str]:
@@ -138,7 +145,9 @@ def browser_checks(base: str, label: str, timeout_ms: int = 20000) -> list[Findi
         # 3a. the main flow
         try:
             page.goto(base, wait_until="load", timeout=timeout_ms)
-            page.click("#sample", timeout=timeout_ms)
+            page.click("#figures > summary", timeout=timeout_ms)
+            for name, value in SAMPLE_BILL.items():
+                page.fill(f"input[name={name}]", value, timeout=timeout_ms)
             page.click("button[type=submit]", timeout=timeout_ms)
             page.wait_for_selector("#result:not([hidden])", timeout=timeout_ms)
             text = page.inner_text("#result")
@@ -146,11 +155,11 @@ def browser_checks(base: str, label: str, timeout_ms: int = 20000) -> list[Findi
             if gone or not re.search(r"Rs\s?[\d,]+", text):
                 raise AssertionError(f"result is missing {gone or 'amounts'}")
             if page.query_selector("#result .error, #error:not([hidden])"):
-                raise AssertionError("an error message is showing for the built-in sample")
+                raise AssertionError("an error message is showing for the sample bill")
         except Exception as e:  # noqa: BLE001
             out.append(Finding(k("sample-flow"), "critical", "The calculator does not produce a split for the sample bill",
                                f"{type(e).__name__}: {str(e)[:300]}",
-                               "Open the site, press 'Try sample', and look at the browser console. Check data.json and the last deploy.",
+                               "Open the site, type in the figures from SAMPLE_BILL, and look at the browser console. Check data.json and the last deploy.",
                                auto_close=True))
 
         # 3b. Urdu flips the page to right-to-left
