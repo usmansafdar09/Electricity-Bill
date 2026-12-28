@@ -1,7 +1,7 @@
 /**
- * Theme switch: system (default), light or dark.
- * - "system" follows the device setting live and saves nothing.
- * - light/dark are remembered on this device only (localStorage; storage can be
+ * Theme switch: light (default), dark or system.
+ * - "system" follows the device setting live.
+ * - The choice is remembered on this device only (localStorage; storage can be
  *   blocked, so every access is wrapped).
  * index.html applies the saved choice before first paint to avoid a flash.
  */
@@ -12,9 +12,9 @@ const dark = window.matchMedia("(prefers-color-scheme: dark)");
 function saved(): Mode {
   try {
     const v = localStorage.getItem(KEY);
-    return v === "light" || v === "dark" ? v : "system";
+    return v === "dark" || v === "system" ? v : "light";
   } catch {
-    return "system";
+    return "light";
   }
 }
 
@@ -37,8 +37,7 @@ export function initTheme() {
     b.addEventListener("click", () => {
       mode = b.dataset.mode as Mode;
       try {
-        if (mode === "system") localStorage.removeItem(KEY);
-        else localStorage.setItem(KEY, mode);
+        localStorage.setItem(KEY, mode);
       } catch { /* private mode: the choice lasts until reload */ }
       apply(mode);
     }),

@@ -31,7 +31,7 @@ A free Urdu and English calculator that splits one household electricity bill in
 - **Says what is estimated**: a card under the results marks each group as estimated or printed, shows the rates' as-of dates and links the document and page behind each number.
 - **Checks the rate**: for an ordinary meter, whether the cost of electricity matches the slab rate for the units. For a time-of-use meter, whether the cost matches the guide's peak and off-peak rates plus a plausible fixed charge.
 - **Shares a picture** of the split with name, address and numbers left out.
-- **English and Urdu** (right-to-left), light, dark or system theme, works offline after the first visit.
+- **English and Urdu** (right-to-left), light (default), dark or system theme, works offline after the first visit.
 - **A "How it works" page** (`architecture.html`, linked from the footer): the pipeline, what runs where, the three flows, live figures from the data file and what is not yet confirmed.
 
 ## See the system
@@ -187,7 +187,7 @@ sequenceDiagram
     UI->>OCR: Two clean copies of the photo
     OCR-->>UI: Two readings, merged, impossible amounts dropped
     UI-->>U: Form filled in for you to review
-    U->>UI: Split my bill
+    U->>UI: Explain my bill
     UI->>ENG: Amounts in paise, bill date, units
     ENG->>DATA: Component rates for that date
     DATA-->>ENG: Capacity, energy, delivery rates (with source)

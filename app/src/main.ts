@@ -29,13 +29,15 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   if (text !== undefined) n.textContent = text;
   return n;
 };
-const wide = () => window.matchMedia("(min-width: 760px)").matches;
 
 const form = $<HTMLFormElement>("form");
 const errorEl = $<HTMLElement>("error");
 const resultEl = $<HTMLElement>("result");
 const summaryEl = $<HTMLElement>("summary");
 const outEl = $<HTMLElement>("out");
+const figuresEl = $<HTMLDetailsElement>("figures");
+const figuresLabel = $<HTMLElement>("figures-label");
+const explainBtn = $<HTMLButtonElement>("explain");
 const inputOf = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 /** Issue date and bill month read from the last photo; used only while the date box still holds that issue date. */
 let photoDates: { issue: string; month: string } | undefined;
@@ -52,14 +54,6 @@ const fmtDate = (iso: string) =>
   new Date(iso + "T00:00:00").toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric" });
 const fmtMonth = (ym: string, style: "long" | "short" = "long") =>
   new Date(ym + "-01T00:00:00").toLocaleDateString(loc(), style === "long" ? { month: "long", year: "numeric" } : { month: "short" });
-
-// Sample = format reference only (March 2023 IESCO bill, identifiers removed).
-// It is run against 2026 shares, so the split is a format check, not a real one.
-const SAMPLE: Record<string, string> = {
-  date: "2026-06-15", cost: "10,033", payable: "15,652", units: "393", kind: "unprotected",
-  fpa: "266.67", qta: "1,262.16", ed: "169", gst: "2,334", gstFpa: "46", edFpa: "4", tv: "35",
-  surcharge: "1,501.26", other: "",
-};
 
 // ---------------------------------------------------------------------------
 // Buckets and colours
@@ -374,9 +368,21 @@ function sourcesCard(rows: { key: BucketKey; kind: string; label: string }[], ch
   return card;
 }
 
+/** The one button under the summary: offered after a photo is read, until the explanation is on screen. */
+function syncExplain() {
+  const read = readCard?.t === "check";
+  explainBtn.hidden = !read || figuresEl.open || view !== null;
+  const key: Key = read ? "fig.check" : "fig.type";
+  figuresLabel.dataset.i18n = key;
+  figuresLabel.textContent = t(key);
+}
+figuresEl.addEventListener("toggle", () => syncExplain());
+explainBtn.addEventListener("click", () => { void onSubmit(new Event("submit")); });
+
 function renderResult() {
   resultEl.replaceChildren();
-  if (!view) { resultEl.hidden = true; outEl.classList.remove("has-content"); return; }
+  syncExplain();
+  if (!view) { resultEl.hidden = true; return; }
   const { r, payable, units, check, date } = view;
   const { keys, base } = activeBuckets(r);
   // The entered lines did not match the amount payable: say so, and where the difference was put.
@@ -427,6 +433,10 @@ function renderResult() {
   hundred.append(wrap);
   if (units > 0) hundred.append(el("p", "unit-note", t("per.total", { amount: rsPlain(payable / 100 / units) })));
   resultEl.append(hundred);
+
+  // Units month by month, when the photo showed the bill's history table.
+  const history = summaryState && historyCard(summaryState);
+  if (history) resultEl.append(history);
 
   // 3. Rate check
   const cc = checkCard(check);
@@ -496,7 +506,6 @@ function renderResult() {
   // 7. What is estimated, and where each number comes from
   resultEl.append(sourcesCard(rows, check, date));
   resultEl.hidden = false;
-  outEl.classList.add("has-content");
 }
 
 function shareData(
@@ -558,6 +567,48 @@ function summaryLines(s: BillSummary): { main: string[]; split: string[] } {
   return { main: lines, split };
 }
 
+/**
+ * Month-by-month units: one bar per month with its number on top, the current bill's
+ * month highlighted (added when the bill's own history table leaves it out) and a dashed
+ * line at the average of the other months.
+ */
+function historyCard(s: BillSummary): HTMLElement | null {
+  const months = chartMonths(s);
+  if (months.length < 3) return null;
+  const box = el("div", "item");
+  const max = Math.max(...months.filter((h) => !h.missing).map((h) => h.units), 1);
+  const chart = el("div", months.length > 10 ? "hist dense" : "hist");
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", t("sum.histAlt", {
+    list: months.map((h) => `${fmtMonth(h.month, "short")} ${h.missing ? "?" : h.units}`).join(", "),
+  }));
+  const plot = el("div", "hist-plot");
+  plot.setAttribute("aria-hidden", "true");
+  const bars = el("div", "hist-bars"); // bars and the average line share this box, so % heights agree
+  // Two bars can share a month name (Nov last year and Nov now); add the year to those.
+  const shortOf = (mo: string) => fmtMonth(mo, "short");
+  const dup = new Set(months.map((h) => shortOf(h.month)).filter((v, i, a) => a.indexOf(v) !== i));
+  const labelOf = (mo: string) => (dup.has(shortOf(mo)) ? `${shortOf(mo)}\n'${mo.slice(2, 4)}` : shortOf(mo));
+  for (const h of months) {
+    const col = el("div", h.month === s.billMonth ? "hist-col now" : h.missing ? "hist-col gap" : "hist-col");
+    const bar = el("div", "hist-bar");
+    bar.style.height = h.missing ? "14%" : `${Math.max(2, (h.units / max) * 100)}%`;
+    bar.append(el("span", "hist-val", h.missing ? "?" : String(h.units)));
+    col.append(bar, el("span", "hist-month", labelOf(h.month)));
+    bars.append(col);
+  }
+  if (s.avgUnits !== undefined) {
+    const line = el("div", "hist-avg");
+    line.style.bottom = `${Math.min(100, (s.avgUnits / max) * 100)}%`;
+    bars.append(line);
+  }
+  plot.append(bars);
+  chart.append(plot);
+  box.append(el("p", "card-sub", t("sum.hist")), chart);
+  if (s.avgUnits !== undefined) box.append(el("p", "hist-note", t("sum.histAvg", { avg: s.avgUnits })));
+  return box;
+}
+
 function renderSummary() {
   summaryEl.replaceChildren();
   if (!summaryState) { summaryEl.hidden = true; return; }
@@ -575,43 +626,6 @@ function renderSummary() {
     d.append(el("summary", undefined, t("sum.splitToggle")));
     split.forEach((l) => d.append(el("p", undefined, l)));
     box.append(d);
-  }
-
-  // Month-by-month units: one bar per month with its number on top, the current bill's
-  // month highlighted (added when the bill's own history table leaves it out) and a dashed
-  // line at the average of the other months.
-  const months = chartMonths(s);
-  if (months.length >= 3) {
-    const max = Math.max(...months.filter((h) => !h.missing).map((h) => h.units), 1);
-    const chart = el("div", months.length > 10 ? "hist dense" : "hist");
-    chart.setAttribute("role", "img");
-    chart.setAttribute("aria-label", t("sum.histAlt", {
-      list: months.map((h) => `${fmtMonth(h.month, "short")} ${h.missing ? "?" : h.units}`).join(", "),
-    }));
-    const plot = el("div", "hist-plot");
-    plot.setAttribute("aria-hidden", "true");
-    const bars = el("div", "hist-bars"); // bars and the average line share this box, so % heights agree
-    // Two bars can share a month name (Nov last year and Nov now); add the year to those.
-    const shortOf = (mo: string) => fmtMonth(mo, "short");
-    const dup = new Set(months.map((h) => shortOf(h.month)).filter((v, i, a) => a.indexOf(v) !== i));
-    const labelOf = (mo: string) => (dup.has(shortOf(mo)) ? `${shortOf(mo)}\n'${mo.slice(2, 4)}` : shortOf(mo));
-    for (const h of months) {
-      const col = el("div", h.month === s.billMonth ? "hist-col now" : h.missing ? "hist-col gap" : "hist-col");
-      const bar = el("div", "hist-bar");
-      bar.style.height = h.missing ? "14%" : `${Math.max(2, (h.units / max) * 100)}%`;
-      bar.append(el("span", "hist-val", h.missing ? "?" : String(h.units)));
-      col.append(bar, el("span", "hist-month", labelOf(h.month)));
-      bars.append(col);
-    }
-    if (s.avgUnits !== undefined) {
-      const line = el("div", "hist-avg");
-      line.style.bottom = `${Math.min(100, (s.avgUnits / max) * 100)}%`;
-      bars.append(line);
-    }
-    plot.append(bars);
-    chart.append(plot);
-    box.append(el("p", "card-sub", t("sum.hist")), chart);
-    if (s.avgUnits !== undefined) box.append(el("p", "hist-note", t("sum.histAvg", { avg: s.avgUnits })));
   }
 
   summaryEl.append(box);
@@ -682,6 +696,7 @@ async function onSubmit(e: Event, accept = false) {
   const bad = names.filter((n) => validateField(n) !== "");
   if (bad.length) {
     errState = { t: "fix" };
+    figuresEl.open = true;
     renderError();
     inputOf(bad[0]).focus();
     return;
@@ -720,7 +735,7 @@ async function onSubmit(e: Event, accept = false) {
       view = { r, payable: amountPayable, units, date: asOf, unexplained,
         check: tou ? touCheck(date, energyCharge) : units > 0 ? checkFor(date, units, energyCharge, kind) : { t: "none" }, includeAmounts: false };
       renderResult();
-      if (!wide()) outEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      outEl.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       if (err instanceof ReconcileError) errState = { t: "mismatch", e: err, lines };
       else throw err;
@@ -733,19 +748,11 @@ async function onSubmit(e: Event, accept = false) {
         : { t: "text", key: "err.generic" };
     }
   }
+  if (errState) figuresEl.open = true;
   renderError();
-  if (errState && !wide()) errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (errState) errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 form.addEventListener("submit", (e) => { void onSubmit(e); });
-
-$("sample").addEventListener("click", () => {
-  for (const [k, v] of Object.entries(SAMPLE)) {
-    const inp = inputOf(k);
-    inp.value = v;
-    inp.classList.remove("filled");
-  }
-  for (const n of Object.keys(fieldErr)) { fieldErr[n] = ""; paintField(n); }
-});
 
 // ---------------------------------------------------------------------------
 // Photo upload
@@ -825,8 +832,11 @@ function readCheckFor(p: ParsedBill): ReadCheck {
   return { units, unitsWhy, tableUnits, payable, payableWhy, lines, gap };
 }
 
+const clean = (c: ReadCheck) => c.units === "ok" && c.payable === "ok" && c.lines === "ok";
+
 function renderReadCheck() {
   readCheckEl.replaceChildren();
+  syncExplain();
   if (!readCard) { readCheckEl.hidden = true; return; }
   readCheckEl.hidden = false;
   const tips = () => {
@@ -933,7 +943,10 @@ photo.addEventListener("change", async () => {
   const file = photo.files?.[0];
   if (!file) return;
   say(null);
-  readCard = null; dropPhoto(); renderReadCheck(); setDoubt([]);
+  // Nothing from the previous bill may stay on screen.
+  readCard = null; view = null; errState = null; summaryState = null;
+  figuresEl.open = false;
+  dropPhoto(); renderReadCheck(); renderSummary(); renderResult(); renderError(); setDoubt([]);
   progressBox.hidden = false;
   progressFill.style.width = "0%";
   progressText.textContent = t("upload.loading");
@@ -963,7 +976,7 @@ photo.addEventListener("change", async () => {
     // Count only the amounts the split needs; dates and history alone are not enough.
     const core = ["cost", "payable", "units", "fpa", "qta", "taxes", "ed", "gst", "gstFpa", "edFpa", "tv", "surcharge"] as const;
     const found = core.filter((k) => parsed[k] !== undefined).length;
-    if (found === 0 && parsed.history.length === 0) { say("upload.none", true); readCard = { t: "tips" }; renderReadCheck(); return; }
+    if (found === 0 && parsed.history.length === 0) { say("upload.none", true); readCard = { t: "tips" }; renderReadCheck(); figuresEl.open = true; return; }
     fillFrom(parsed);
     summaryState = summarize(parsed);
     renderSummary(); // hidden when there is nothing to say
@@ -977,12 +990,15 @@ photo.addEventListener("change", async () => {
     renderReadCheck();
     if (found < 4 || needed) { say("upload.partial", true, { n: found }); readCard = { t: "check", c: check, tips: true }; renderReadCheck(); }
     else if (parsed.units === undefined) say("upload.noUnits", true);
-    else if (check.units === "ok" && check.payable === "ok" && check.lines === "ok") say("upload.allok");
+    else if (clean(check)) say("upload.allok");
     else say("upload.done");
-    if (!wide() && !summaryEl.hidden) summaryEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    // The boxes stay folded only when every figure is backed up and nothing needed is missing.
+    figuresEl.open = found < 4 || needed || !inputOf("date").value || !clean(check);
+    if (!summaryEl.hidden) summaryEl.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
     say(isPdf(file) && err instanceof PdfOpenError ? "upload.pdfFail" : "upload.fail", true);
     readCard = { t: "tips" }; renderReadCheck();
+    figuresEl.open = true;
   } finally {
     progressBox.hidden = true;
     photo.value = ""; // forget the file

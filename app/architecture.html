@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,7 +7,7 @@
   <script>
     /* Same saved theme and language as the calculator, applied before first paint. */
     try {
-      var m = localStorage.getItem("theme"); if (m === "light" || m === "dark") document.documentElement.dataset.theme = m;
+      var m = localStorage.getItem("theme"); if (m === "dark") document.documentElement.dataset.theme = m; else if (m === "system") delete document.documentElement.dataset.theme;
       var l = localStorage.getItem("lang"); if (l === "ur") { document.documentElement.lang = "ur"; document.documentElement.dir = "rtl"; }
     } catch (e) {}
   </script>
