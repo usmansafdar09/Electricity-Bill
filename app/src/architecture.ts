@@ -1,7 +1,7 @@
 /**
  * "How it works" page. Builds every section from arch-content.ts so English and
- * Urdu stay in step, and reads the live figures from data.json (the same file
- * the calculator uses) so the numbers here cannot drift from the app.
+ * Urdu stay in step. The list of sources comes from the same data the
+ * calculator uses, so it cannot drift from the app.
  */
 import "./style.css";
 import "./arch.css";
@@ -25,13 +25,6 @@ function tagPill(tag: Tag, c: ArchContent): HTMLElement {
   return p;
 }
 
-function chip(name: string, note?: string): HTMLElement {
-  const c = el("span", "chip");
-  c.append(el("b", undefined, name));
-  if (note) c.append(el("small", undefined, note));
-  return c;
-}
-
 function section(id: string, title: string): HTMLElement {
   const s = el("section", "a-sec");
   s.id = id;
@@ -48,9 +41,7 @@ function stageItem(s: Stage, n: number, c: ArchContent): HTMLElement {
   const body = el("div", "stage-body");
   const head = el("div", "stage-head");
   head.append(el("h3", undefined, s.title), tagPill(s.tag, c));
-  const chips = el("div", "chips");
-  s.chips.forEach((x) => chips.append(chip(x)));
-  body.append(head, chips, el("p", "kicker", c.labels.whatHappens), el("p", undefined, s.text));
+  body.append(head, el("p", "kicker", c.labels.whatHappens), el("p", undefined, s.text));
   li.append(body);
   return li;
 }
@@ -70,11 +61,6 @@ function flowCard(f: Flow, c: ArchContent): HTMLDetailsElement {
     const stops = el("p", "stops");
     stops.append(el("span", "kicker", `${c.labels.stops}: `), document.createTextNode(s.stops));
     li.append(stops);
-    if (s.files) {
-      const fl = el("p", "files");
-      fl.append(el("span", "kicker", `${c.labels.files}: `), el("code", undefined, s.files));
-      li.append(fl);
-    }
     ol.append(li);
   });
   d.append(ol);
@@ -98,7 +84,6 @@ function whereDiagram(c: ArchContent): HTMLElement {
 }
 
 interface DataFile {
-  components: unknown[]; tariff: unknown[]; peakHours: unknown[];
   sources: Record<string, { publisher: string; title: string; url: string }>;
 }
 
@@ -112,7 +97,6 @@ async function loadData(): Promise<DataFile | undefined> {
 }
 
 let data: DataFile | undefined;
-let loaded = false;
 
 function render() {
   const lang: Lang = getLang();
@@ -131,8 +115,7 @@ function render() {
 
   // On this page
   const secs: [string, string][] = [
-    ["pipeline", c.pipeline.title], ["where", c.where.title], ["flows", c.flows.title], ["stack", c.tools.title],
-    ["honest", c.honest.title], ["stats", c.stats.title], ["sources", c.sources.title], ["rules", c.rules.title], ["limits", c.limits.title],
+    ["pipeline", c.pipeline.title], ["where", c.where.title], ["flows", c.flows.title], ["sources", c.sources.title], ["rules", c.rules.title], ["limits", c.limits.title],
   ];
   const nav = el("nav", "toc");
   nav.setAttribute("aria-label", c.toc);
@@ -177,35 +160,6 @@ function render() {
   });
   root.append(f);
 
-  // Tools and checks
-  const st = section("stack", c.tools.title);
-  const sc = el("div", "chips big");
-  c.tools.chips.forEach((x) => sc.append(chip(x.name, x.note)));
-  st.append(sc);
-  root.append(st);
-  const h = section("honest", c.honest.title);
-  const hc = el("div", "chips big");
-  c.honest.chips.forEach((x) => hc.append(chip(x.name, x.note)));
-  h.append(hc);
-  root.append(h);
-
-  // Live numbers
-  const s = section("stats", c.stats.title);
-  s.append(el("p", "intro", c.stats.intro));
-  if (data) {
-    const tiles = el("div", "tiles");
-    const vals = [data.tariff.length, data.components.length, data.peakHours.length, Object.keys(data.sources).length];
-    vals.forEach((v, i) => {
-      const tile = el("div", "tile");
-      tile.append(el("b", undefined, String(v)), el("span", undefined, c.stats.labels[i]));
-      tiles.append(tile);
-    });
-    s.append(tiles);
-  } else if (loaded) {
-    s.append(el("p", "note", c.stats.fail));
-  }
-  root.append(s);
-
   // Sources, straight from the data file
   const so = section("sources", c.sources.title);
   so.append(el("p", "intro", c.sources.intro));
@@ -239,4 +193,4 @@ document.querySelectorAll<HTMLButtonElement>(".lang button").forEach((b) =>
 initTheme();
 setLang(initialLang(), false);
 render();
-loadData().then((d) => { data = d; loaded = true; render(); });
+loadData().then((d) => { data = d; render(); });

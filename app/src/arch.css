@@ -39,12 +39,6 @@ main.arch { padding: 0 16px 40px; margin-top: -40px; position: relative; }
 .stage-head h3 { margin: 0; font-size: 1.02rem; color: var(--head); }
 .stage-body p { margin: 4px 0 0; }
 .stage-body .kicker { margin-top: 10px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
-.chip { display: inline-flex; flex-direction: column; gap: 1px; padding: 5px 10px; border-radius: 10px; background: var(--ice); color: var(--head); font-size: .8rem; }
-.chip b { font-weight: 600; direction: ltr; unicode-bidi: isolate; }
-.chip small { color: var(--muted); font-size: .7rem; }
-.chips.big { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 4px; }
-.chips.big .chip { padding: 8px 12px; }
 
 /* Where things run */
 .lanes { display: flex; gap: 8px; align-items: stretch; }
@@ -76,14 +70,9 @@ details.flow summary:focus-visible { outline: 3px solid var(--sky); outline-offs
 .steps li { padding: 10px 0; border-top: 1px solid var(--ice); }
 .steps p { margin: 4px 0 0; }
 .step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.stops .kicker, .files .kicker { display: inline; }
-.files code { direction: ltr; unicode-bidi: isolate; display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--ice); color: var(--head); font-size: .78rem; overflow-wrap: anywhere; }
+.stops .kicker { display: inline; }
 
 /* Live numbers, sources, rules */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-.tile { text-align: center; padding: 14px 8px; border-radius: 12px; background: var(--ice); }
-.tile b { display: block; font-size: 1.9rem; line-height: 1.1; color: var(--head); }
-.tile span { font-size: .8rem; color: var(--muted); }
 .src, .rules { margin: 0; padding-inline-start: 20px; }
 .src li, .rules li { margin: 8px 0; }
 .src a { overflow-wrap: anywhere; }

@@ -58,6 +58,13 @@ class HtmlTests(unittest.TestCase):
         self.assertEqual(lines, ["1-100 units | 22.44", "101-200 units | 26.00"])
 
 
+    def test_source_line_breaks_inside_a_table_do_not_split_a_row(self):
+        # IESCO's tariff page puts every <td> on its own line of the HTML source.
+        html = ('<table>\n<tr>\n<td>v</td>\n<td>1- 100 Units</td>\n<td>-</td>\n<td width="124">\n22.44\n</td>\n</tr>\n'
+                "</table>\n<p>After</p>")
+        self.assertEqual(sources.html_lines(html), ["v | 1- 100 Units | - | 22.44", "After"])
+
+
 class TariffPageTests(unittest.TestCase):
     def test_first_run_is_a_quiet_baseline(self):
         f, st = run_tariff(tariff_html(), {})
@@ -151,6 +158,19 @@ class NewsTests(unittest.TestCase):
         self.assertEqual([x.key for x in f], ["src-n-structure"])
 
 
+    def test_a_long_page_is_not_reported_again_and_again(self):
+        items = [f"Decision on IESCO tariff petition number {i} of the year" for i in range(1200)]
+        _, st = sources.check_news(NEWS_SRC, news(items), {})
+        for _run in range(3):
+            f, st = sources.check_news(NEWS_SRC, news(items), st)
+            self.assertEqual(f, [])
+
+    def test_memory_from_the_old_reader_is_a_quiet_new_baseline(self):
+        f, st = sources.check_news(NEWS_SRC, news(self.OLD), {"baselined": True, "seen": ["abc"]})
+        self.assertEqual(f, [])
+        self.assertEqual(st["reader"], sources.READER)
+
+
 class DriverTests(unittest.TestCase):
     CONFIG = {"max_fail_runs": 3, "sources": [NEWS_SRC]}
 
@@ -186,14 +206,20 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(self.keys(f), ["health-rates-expiring"])
         self.assertEqual(f[0].severity, "warn")
 
-    def test_rates_expired_is_critical(self):
+    def test_rates_carried_forward_is_a_warning(self):
         f = health.check_rates_window(self.DATA, date(2027, 1, 2), CFG)
-        self.assertEqual(self.keys(f), ["health-rates-expired"])
-        self.assertEqual(f[0].severity, "critical")
+        self.assertEqual(self.keys(f), ["health-rates-expiring"])
+        self.assertEqual(f[0].severity, "warn")
+
+    def test_rates_carried_too_long_or_never_covering_is_critical(self):
+        for day in (date(2027, 7, 15), date(2025, 6, 1)):
+            f = health.check_rates_window(self.DATA, day, CFG)
+            self.assertEqual(self.keys(f), ["health-rates-expired"])
+            self.assertEqual(f[0].severity, "critical")
 
     def test_tariff_age(self):
         self.assertEqual(health.check_tariff_age(self.DATA, date(2026, 6, 1), CFG), [])
-        self.assertEqual(self.keys(health.check_tariff_age(self.DATA, date(2026, 12, 16), CFG)), ["health-tariff-stale"])
+        self.assertEqual(self.keys(health.check_tariff_age(self.DATA, date(2027, 4, 1), CFG)), ["health-tariff-stale"])
 
     def test_shipped_data_builds_in_sync_and_engine_works(self):
         """The real repo data must be in step with the CSVs and run through the engine."""
@@ -231,6 +257,12 @@ class NotifyTests(unittest.TestCase):
         self.open = [{"number": 3, "body": notify.render(Finding("a", "warn", "W", "old"))}]
         notify.sync([Finding("a", "warn", "W", "new")], [], run=self.runner)
         self.assertTrue([c for c in self.calls if c[:3] == ["issue", "comment", "3"]])
+        # the issue body is rewritten, so the same report does not comment again on the next run
+        edit = next(c for c in self.calls if c[:3] == ["issue", "edit", "3"])
+        self.open = [{"number": 3, "body": edit[edit.index("--body") + 1]}]
+        self.calls.clear()
+        notify.sync([Finding("a", "warn", "W", "new")], [], run=self.runner)
+        self.assertFalse([c for c in self.calls if c[:2] == ["issue", "comment"]])
 
     def test_recovered_health_issue_closes_but_source_issue_stays(self):
         self.open = [{"number": 3, "body": notify.render(Finding("health-x", "warn", "W", "d", auto_close=True))},

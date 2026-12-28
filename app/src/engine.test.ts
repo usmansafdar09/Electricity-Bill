@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  ReconcileError, RatesError, isSmallGap, linesGap, apportion, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, findSlab, mismatchHints, rupeeHundred, splitBill, toPaise,
+  ReconcileError, RatesError, isSmallGap, linesGap, apportion, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, carriedFrom, findSlab, mismatchHints, rupeeHundred, splitBill, toPaise,
   type ComponentRow, type TariffRow,
 } from "./engine";
 
@@ -21,8 +21,16 @@ describe("component rates", () => {
     expect(r.capacity + r.energy + r.delivery).toBeCloseTo(28.198, 3);
   });
   it("refuses a date outside the period or another DISCO", () => {
-    expect(() => componentRates(rows, "IESCO", "2027-01-01")).toThrow(RatesError);
+    expect(() => componentRates(rows, "IESCO", "2025-12-31")).toThrow(RatesError);
     expect(() => componentRates(rows, "LESCO", "2026-06-15")).toThrow();
+  });
+
+  it("carries the newest rates forward, and says from when", () => {
+    expect(componentRates(rows, "IESCO", "2027-01-15")).toEqual(componentRates(rows, "IESCO", "2026-12-31"));
+    expect(carriedFrom(rows, "IESCO", "2027-01-15")).toBe("2026-12-31");
+    expect(carriedFrom(rows, "IESCO", "2026-12-31")).toBeUndefined();
+    expect(carriedFrom(rows, "IESCO", "2025-01-01")).toBeUndefined();
+    expect(carriedFrom(rows, "LESCO", "2027-01-15")).toBeUndefined();
   });
 });
 

@@ -40,6 +40,7 @@ class _Text(HTMLParser):
         self.out: list[str] = []
         self.skip = 0
         self.cell = 0  # how many <td>/<th> are open right now
+        self.row = False  # inside a <tr>
 
     def _break(self, tag):
         # Inside a table cell a <p>, <div>, <br> or <li> must NOT split the row:
@@ -53,6 +54,9 @@ class _Text(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in _SKIP:
             self.skip += 1
+        elif tag == "tr":
+            self.row = True
+            self.out.append("\n")
         elif tag in ("td", "th"):
             self.cell += 1
             self.out.append(_CELL)
@@ -66,13 +70,19 @@ class _Text(HTMLParser):
             self.cell = max(0, self.cell - 1)
         elif tag == "tr":
             self.cell = 0  # a row always ends the line, even if a cell was left unclosed
+            self.row = False
             self.out.append("\n")
         elif tag in _BLOCK:
             self._break(tag)
 
     def handle_data(self, data):
-        if not self.skip:
-            self.out.append(data)
+        if self.skip:
+            return
+        # Line breaks in the HTML source are not line breaks on the page. Inside a table they would
+        # put each cell of a row on its own line, so no row would hold both a slab and its rate.
+        if self.cell or (self.row and not data.strip()):
+            data = re.sub(r"\s+", " ", data)
+        self.out.append(data)
 
 
 def html_lines(html: str) -> list[str]:
@@ -180,17 +190,24 @@ def check_tariff_page(src: dict, lines: list[str], state: dict, root: Path = ROO
 # ---------------------------------------------------------------------------
 # news page
 # ---------------------------------------------------------------------------
+# How many past items to remember. Everything on the page now is always kept, however many there
+# are: forgetting an item that is still listed would report it as new again on the next run.
+NEWS_MEMORY = 3000
+# Raise this when html_lines splits pages differently. Items then read differently, so the next run
+# records a fresh baseline instead of reporting the whole page as new.
+READER = 2
+
 def check_news(src: dict, lines: list[str], state: dict) -> tuple[list[Finding], dict]:
     sid = src["id"]
     kws = [k.lower() for k in src.get("keywords", [])]
     items = {}
     for l in lines:
-        if 25 <= len(l) <= 600 and any(k in l.lower() for k in kws):
+        if 25 <= len(l) <= 1500 and any(k in l.lower() for k in kws):  # NEPRA titles can be very long
             items.setdefault(_h(l), l)
 
     seen: list[str] = list(state.get("seen", []))
     findings: list[Finding] = []
-    if state.get("baselined"):
+    if state.get("baselined") and state.get("reader") == READER:
         fresh = [(h, l) for h, l in items.items() if h not in seen]
         if fresh:
             important, minor = [], []
@@ -222,8 +239,8 @@ def check_news(src: dict, lines: list[str], state: dict) -> tuple[list[Finding],
                 "Items were found on earlier runs but none now. The page may have been redesigned.",
                 f"Open {src['url']} and check it. Update watchdog/sources.json if needed.", auto_close=True,
             ))
-    merged = seen + [h for h in items if h not in seen]
-    return findings, {"baselined": True, "seen": merged[-400:]}
+    merged = [h for h in seen if h not in items] + list(items)
+    return findings, {"baselined": True, "reader": READER, "seen": merged[-max(NEWS_MEMORY, len(items)):]}
 
 
 # ---------------------------------------------------------------------------

@@ -23,16 +23,25 @@ A free Urdu and English calculator that splits one household electricity bill in
 6. [Unconfirmed rules](#unconfirmed-rules-inferred-not-verified)
 7. [Run the tests](#run-the-tests)
 
+## How you use it
+
+1. **Choose a photo or PDF of your bill.** It is read on your phone.
+2. **Read the short summary:** units used, how that compares with your average, what to pay and by when.
+3. **Tap "Explain my bill".** The breakdown drops down: ring chart, "Where does your Rs 100 go?", your units month by month, the rate check, what each charge means and where every number comes from.
+
+**If something cannot be confirmed** (a figure not read, or one the rest of the bill does not back up), the boxes open by themselves with the doubtful ones highlighted. You correct them and tap the same button. **No photo?** Tap "Or type the amounts" and fill the boxes.
+
 ## What the app does
 
-- **Splits a bill** from the figures you type, or from a photo. Works for ordinary meters and for time-of-use (peak and off-peak) meters. Shows a ring chart, a "Where does your Rs 100 go?" grid and the Rs-per-unit cost.
-- **Reads a bill photo on the phone** (PaddleOCR first, then up to five Tesseract passes only if the amounts do not add up; readings are merged) and fills the form for you to check. A **Check what we read** card then ticks the figures that other numbers on the bill back up (units against the 12-month table, payable against the late amounts, charges adding up to the payable) and highlights the rest, with the photo one tap away to compare. It handles the 2023 layout and the 2026 online layout (net charges, taxes as one line, FFCA, grand total). The photo and the recognised text are never uploaded or stored.
-- **Explains the bill in plain words**: total units, comparison with the 12-month average, a month-by-month units chart, the pay-by date and the late amount. The peak and normal split is one tap away, and shows the season's peak hours.
+- **Explains a bill** from a photo, a PDF or the figures you type. Works for ordinary meters and for time-of-use (peak and off-peak) meters. Splits the total into groups and shows the Rs-per-unit cost.
+- **Reads a bill photo on the phone** (PaddleOCR first, then up to five Tesseract passes only if the amounts do not add up; readings are merged) and fills the boxes. A **Check what we read** card then ticks the figures that other numbers on the bill back up (units against the 12-month table, payable against the late amounts, charges adding up to the payable) and highlights the rest, with the photo one tap away to compare. It handles the 2023 layout and the 2026 online layout (net charges, taxes as one line, FFCA, grand total). The photo and the recognised text are never uploaded or stored.
+- **Sums up the bill in plain words**: total units, comparison with the 12-month average, the pay-by date and the late amount. The peak and normal split is one tap away, and shows the season's peak hours. The month-by-month units chart is part of the breakdown.
 - **Says what is estimated**: a card under the results marks each group as estimated or printed, shows the rates' as-of dates and links the document and page behind each number.
+- **Keeps working when the year turns**: NEPRA publishes new rates when it decides them. For a bill newer than the rates in the app, the latest ones are used for the estimate and the result says so.
 - **Checks the rate**: for an ordinary meter, whether the cost of electricity matches the slab rate for the units. For a time-of-use meter, whether the cost matches the guide's peak and off-peak rates plus a plausible fixed charge.
 - **Shares a picture** of the split with name, address and numbers left out.
-- **English and Urdu** (right-to-left), light (default), dark or system theme, works offline after the first visit.
-- **A "How it works" page** (`architecture.html`, linked from the footer): the pipeline, what runs where, the three flows, live figures from the data file and what is not yet confirmed.
+- **English and Urdu** (right-to-left), light theme by default (dark and system are one tap away), works offline after the first visit.
+- **A "How it works" page** (`architecture.html`, linked from the footer): the pipeline, what runs where, the three flows, the source documents and what is not yet confirmed, in plain words with no file or tool names.
 
 ## See the system
 
@@ -183,10 +192,16 @@ sequenceDiagram
     participant OCR as On-device reader
     participant ENG as Engine
     participant DATA as data.json
-    U->>UI: Choose a photo (or type amounts)
-    UI->>OCR: Two clean copies of the photo
-    OCR-->>UI: Two readings, merged, impossible amounts dropped
-    UI-->>U: Form filled in for you to review
+    U->>UI: Choose a photo or PDF (or type the amounts)
+    UI->>OCR: Cleaned copies of the photo
+    OCR-->>UI: Readings, merged, impossible amounts dropped
+    UI-->>U: Short summary in plain words
+    alt every figure is backed up by the bill
+        UI-->>U: One button, boxes stay folded
+    else something is missing or doubtful
+        UI-->>U: Boxes open, doubtful ones highlighted
+        U->>UI: Correct them
+    end
     U->>UI: Explain my bill
     UI->>ENG: Amounts in paise, bill date, units
     ENG->>DATA: Component rates for that date
@@ -194,7 +209,7 @@ sequenceDiagram
     ENG->>ENG: Split cost of electricity, add printed groups, model the rupee round-up
     alt lines add up to the amount payable (within Rs 1)
         ENG-->>UI: Split + rounding
-        UI-->>U: Ring, Rs 100 grid, checks, sources card
+        UI-->>U: Ring, Rs 100 grid, units chart, checks, sources card
     else gap larger than Rs 1
         ENG-->>UI: ReconcileError + hints
         UI-->>U: Recheck an entry (no split shown)
@@ -226,9 +241,9 @@ Each row links a user need to a design decision and to the place in the code whe
 | "Never show me a wrong split." | Reconcile or refuse; model IESCO's round-up; hints for the likely cause. | `engine.ts`, `engine/split.py` |
 | "Tell me what is a guess." | Estimated and printed pills; an as-of line; a document and page on each source. | `sourcesCard()` in `main.ts`, `source_page` column |
 | "Do not upload my bill." | On-device reader, no server, no analytics, identifiers never read or saved. | `ocr.ts`, `billparse.ts` |
-| "I do not trust a photo reader." | Several reading passes merged, with the bill's own sums as a check; values land in the form for review. | `mergeParsed`, `fillFrom` |
+| "I do not trust a photo reader." | Several reading passes merged, with the bill's own sums as a check; doubtful values are highlighted for review. | `mergeParsed`, `fillFrom` |
 | "Money must add up exactly." | Whole paise in the app, `Decimal` in Python; the last part takes the remainder. | `apportion`, `rupeeHundred` |
-| "Show me something I can picture." | Ring chart, a 100-square grid that always totals 100, a units-by-month bar chart. | `donut()`, `rupeeHundred`, `renderSummary()` |
+| "Show me something I can picture." | Ring chart, a 100-square grid that always totals 100, a units-by-month bar chart. | `donut()`, `rupeeHundred`, `historyCard()` |
 | "I read Urdu." | English and Urdu with right-to-left layout; a test keeps both languages in step. | `i18n.ts`, `i18n.test.ts` |
 | "It must work on a weak connection." | Static app, network-first cache so new rates show at once and the app still opens offline. | `public/sw.js` |
 | "Rates change." | Data in reviewed CSV files, rebuilt into one JSON file; a person updates it. | `data/reference/`, `build_data.py` |
@@ -243,7 +258,7 @@ flowchart LR
     subgraph WORLD["The world"]
         IESCO["IESCO tariff guide<br/>and news"]
         NEPRA["NEPRA news and<br/>notifications"]
-        CLOCK["The calendar<br/>rates expire 31 Dec 2026"]
+        CLOCK["The calendar<br/>rates run to 31 Dec 2026"]
     end
     subgraph APP["Our app"]
         CSV["data/reference CSV"]
@@ -285,7 +300,7 @@ A scheduled check on the world and on the app. Full detail, the alert table and 
 - **Watches** IESCO's tariff guide and NEPRA's news pages for changes, and our own data for expiry and drift.
 - **Drives** a fresh build and (if `SITE_URL` is set) the live site in a real browser: sample bill, Urdu, the How it works page, service worker and offline cache.
 - **Alerts** with a GitHub issue per problem, an optional chat message, and closes health alerts by itself.
-- **Today it already reports** that the NEPRA component rates in the data end on 31 Dec 2026, after which the app would refuse every new bill, and that the Feb 2026 tariff guide is the newest we hold.
+- **Open now:** the NEPRA component rates in the data run to 31 Dec 2026. After that the app carries them forward and says so, and the watchdog keeps reminding until IESCO's next determination is added.
 
 ```
 python -m watchdog.run --checks health          # try it now
@@ -309,11 +324,11 @@ Free Pages needs a public repository (private repositories need a paid plan). Th
 | `engine/split.py` | The split logic. Pure functions, no dependencies. |
 | `engine/components.py` | Loads the NEPRA component shares for a bill date. |
 | `engine/expected_charge.py` | Looks up the 2026 IESCO slab rate and compares it with the billed cost of electricity. |
-| `tests/` | 42 Python unit tests (19 engine, 23 watchdog). `tests/fixtures/` holds a format-sample bill with identifiers removed. |
+| `tests/` | 51 Python unit tests (19 engine, 32 watchdog). `tests/fixtures/` holds a format-sample bill with identifiers removed. |
 | `data/reference/` | The populated tables: `tariff_component_iesco_cy2026.csv` (NEPRA CY2026 shares), `iesco_retail_tariff_2026-02.csv` (Feb 2026 tariff guide, residential and commercial, including the time-of-use row), `tou_peak_hours.csv` (seasonal peak windows) and `source_document.csv`. |
 | `data/schema/` | CSV headers for each table. |
 | `data/raw/` | Original downloaded documents, never edited: `iesco/`, `nepra/`, `bills/` (git-ignored). |
-| `app/` | The PWA: Vite + TypeScript (strict), no backend. Run: `cd app && npm install && npm run dev` (use a normal local drive). Tests: `npm test` (47). `npm run data` rebuilds `public/data.json` from `data/reference/`. |
+| `app/` | The PWA: Vite + TypeScript (strict), no backend. Run: `cd app && npm install && npm run dev` (use a normal local drive). Tests: `npm test` (107). `npm run data` rebuilds `public/data.json` from `data/reference/`. |
 | `app/src/engine.ts` | TypeScript port of the engine, plus the slab check, the time-of-use check and the peak-window lookup. Money is held as whole paise. |
 | `app/src/billparse.ts` | Turns recognised text into bill fields: both layouts, meter rows, late tiers, bill history, and the merge of several readings. |
 | `app/src/ocr.ts` | Prepares the photo and runs the on-device readers: PaddleOCR first, then Tesseract passes if needed. `app/src/paddle.ts` is the PaddleOCR runner (text boxes, then recognition). `scripts/copy_ocr_assets.mjs` copies both readers, the models and the WebAssembly runtime (about 45 MB, git-ignored) into `public/ocr/` before dev and build. |
@@ -333,11 +348,11 @@ Free Pages needs a public repository (private repositories need a paid plan). Th
 
 - **Static data, no server.** The data changes monthly or quarterly, so versioned CSV files reviewed by a person beat live scraping. A wrong rate costs more trust than a stale one.
 - **Source on every number.** Each rate links to a `source_document` row and a page, and the app shows both next to the result.
-- **Reconcile or refuse.** If the buckets do not add up to the amount payable within Rs 1, the engine raises an error and the engine raises an error. The app explains it in plain words and offers **Show the split anyway** (a gap of at most Rs 10 and 0.5 % is shown at once with a note). The difference is counted in the visible "Other lines" group and a note stays above the result, so nothing is hidden.
+- **Reconcile or refuse.** If the buckets do not add up to the amount payable within Rs 1, the engine raises an error. The app explains it in plain words and offers **Show the split anyway** (a gap of at most Rs 10 and 0.5 % is shown at once with a note). The difference is counted in the visible "Other lines" group and a note stays above the result, so nothing is hidden.
 - **Unmapped lines stay visible.** Lines we cannot classify go to an `unmapped` bucket, never guessed or merged out of sight.
 - **Bills stay on the phone.** The engine and the photo reader run on the device. Only the language and theme choice are saved, on that device.
 - **Units are cumulative.** A bill is priced on the total units (normal plus peak). The app leads with the total and keeps the peak and normal split optional.
-- **Photo reading is checked, not trusted.** Several readings are merged and amounts that cannot all be true together are discarded. The values always go into the form for the user to review.
+- **Photo reading is checked, not trusted.** Several readings are merged and amounts that cannot all be true together are discarded. Figures the bill does not back up are shown for the user to check before anything is explained.
 - **Accessible colours.** Chart colours are at least 3:1 against their background in light and dark. Colour is never the only signal.
 
 ## Unconfirmed rules (inferred, not verified)
@@ -347,6 +362,7 @@ These came from one or two sample bills. Treat results that depend on them with 
 - A household that goes over 200 units pays its total-units slab rate on all units.
 - The bill rounds the current-bill subtotal and the fuel-adjustment group up to the next rupee.
 - NEPRA's average capacity, energy, transmission and distribution shares are applied to each slab as a modelling assumption.
+- For bills newer than our latest NEPRA determination, its shares are assumed to still be a fair estimate. The result says when this happens.
 - The seasonal peak hours (Dec to Feb 5 to 9 pm, Mar to May 6 to 10 pm, Jun to Aug 7 to 11 pm, Sep to Nov 6 to 10 pm) come from a NEPRA decision about PESCO and need confirming on an IESCO notice.
 - Time-of-use rates are from the Feb 2026 guide. Rates for July to December 2026 were not found.
 - The Urdu text needs a native-speaker review.
