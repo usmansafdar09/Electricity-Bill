@@ -23,9 +23,9 @@ The app has no server and sends nothing home. That is a promise to users, so we 
 | `health-data-json` | `app/public/data.json` exists and has every section | critical | yes |
 | `health-build-data` | The data build runs on the current CSV files | critical | yes |
 | `health-data-sync` | `data.json` equals what the CSV files build today | warn | yes |
-| `health-rates-expiring` | NEPRA component rates run out within 45 days | warn | yes |
-| `health-rates-expired` | No NEPRA component rates cover today. Every new bill fails | critical | yes |
-| `health-tariff-stale` | The newest retail tariff we hold is over 180 days old | warn | yes |
+| `health-rates-expiring` | NEPRA component rates run out within 45 days, or have ended and the app is carrying them forward | warn | yes |
+| `health-rates-expired` | No NEPRA component rates cover today, and they ended over 180 days ago or are incomplete | critical | yes |
+| `health-tariff-stale` | The newest retail tariff we hold is over 400 days old | warn | yes |
 | `health-rate-sanity` | Rates are positive, add up to a plausible Rs per unit, slabs rise | critical | yes |
 | `health-engine-smoke` | The Python engine reconciles a known bill using the shipped rates | critical | yes |
 | `smoke-<build\|live>-pages` / `-assets` | Both pages load and every file they reference is served | critical | yes |
@@ -64,7 +64,7 @@ python -m watchdog.run --checks health --notify github --dry-run  # show which i
 
 The smoke test needs Playwright: `pip install -r watchdog/requirements.txt && python -m playwright install chromium`. Set `CHROME_PATH` to use an installed Chrome instead. Reports are written to `watchdog/out/report.md` and `report.json`.
 
-Rehearse an alarm without breaking anything: `WATCHDOG_TODAY=2027-01-05 python -m watchdog.run --checks health` pretends it is January and raises the "rates expired" critical.
+Rehearse an alarm without breaking anything: `WATCHDOG_TODAY=2027-01-05 python -m watchdog.run --checks health` pretends it is January and raises the "rates carried forward" warning. A date after June 2027 raises the "rates expired" critical.
 
 ## Runbook: what to do when an alert arrives
 

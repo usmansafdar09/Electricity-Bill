@@ -166,6 +166,16 @@ select:focus { outline: 0; border-color: var(--blue); box-shadow: 0 0 0 4px rgba
 .notice { background: var(--ice); border: 1px solid var(--silver); border-radius: 12px; padding: 10px 14px; font-size: .82rem; color: var(--head); margin: 0 0 14px; }
 footer { max-width: 640px; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: .78rem; }
 footer p { margin: 4px 0; }
+/* "Follow the current": the way to the How it works page, as a pill with a bolt. */
+footer .how { margin-top: 16px; text-align: center; }
+.how a { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px 0 14px; border-radius: 999px; background: var(--card); border: 1.5px solid var(--silver); box-shadow: var(--shadow); color: var(--accent); font-size: .95rem; font-weight: 700; text-decoration: none; }
+.how svg { width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--navy); fill: #ffd76a; }
+.how a::after { content: "→"; transition: transform .2s; }
+.how a:hover { border-color: var(--accent); }
+.how a:hover::after { transform: translateX(4px); }
+[dir="rtl"] .how a { padding: 0 14px 0 20px; }
+[dir="rtl"] .how a::after { content: "←"; }
+[dir="rtl"] .how a:hover::after { transform: translateX(-4px); }
 
 /* Theme switch: segmented control with icons (system / light / dark) */
 .brand .spacer { flex: 1; }

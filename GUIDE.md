@@ -150,13 +150,15 @@ Units are **cumulative**: a bill is priced on total units (normal plus peak). Th
 ## 7. What the user sees
 
 - A hero with language and theme switches and a small animated line of pylons.
-- A photo upload card, then the form in four groups: your bill, adjustments, taxes and fees, surcharge and other.
+- **Upload first.** The first screen is the photo or PDF button. After a read there is a short summary and one "Explain my bill" button, and the breakdown drops down under it.
+- The boxes (your bill, adjustments, taxes and fees, surcharge and other) are folded under "Or type the amounts". They open by themselves when a figure is missing or not backed up.
+- For a bill newer than the latest NEPRA rates held, those rates are used and the result says so.
 - Beside it (or below on a phone) the result: ring chart, "Where does your Rs 100 go?" grid, Rs per unit, the rate check card, then one card per bucket with a "What is this?" explanation.
 - A **summary** in plain words: total units, comparison with the 12-month average, a month-by-month units bar chart (each bar labelled, the current month highlighted, a dashed average line), the pay-by date and the late amount.
 - A **sources card**: the as-of line, which numbers are estimated and which are printed, and a document and page for each source.
 - **Share picture**: the split drawn as an image without name, address or numbers from the bill, shared or downloaded.
-- **English and Urdu** (right-to-left, Western digits in both), light (default), dark or system theme. Both choices are saved on the device and applied before the first paint, so there is no flash.
-- A **"How it works" page** (`architecture.html`): the pipeline, where things run, three flows (type a bill, photo, rate change), live figures read from `data.json`, the rules the app follows and what is not confirmed.
+- **English and Urdu** (right-to-left, Western digits in both), light theme by default, dark or system on request. Both choices are saved on the device and applied before the first paint, so there is no flash.
+- A **"How it works" page** (`architecture.html`): the pipeline, where things run, three flows (type a bill, photo, rate change), the source documents, the rules the app follows and what is not confirmed.
 
 ## 8. Privacy and honesty rules
 
@@ -190,7 +192,7 @@ The app is a snapshot: the rates are a file, and the file ages. The watchdog (`w
 
 **What it cannot do.** It tells you a page changed, not what a new document means. A person reads it and updates the CSV. It does not parse regulator PDFs on its own, because a wrong automatic rate is worse than a late one.
 
-**Already found.** On the first run it reports that the NEPRA component rates in the data end on 31 Dec 2026 (after which the app says "No NEPRA rates are loaded" for new bills) and that the Feb 2026 tariff guide is the newest one we hold.
+**Already found.** On the first run it reports that the NEPRA component rates in the data end on 31 Dec 2026 (after which the app carries them forward to later bills and says so on screen) and that the Feb 2026 tariff guide is the newest one we hold.
 
 ## 10. How to run, test and update
 

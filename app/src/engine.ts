@@ -66,7 +66,25 @@ export const toPaise = (rupees: number | string): number => {
 const sumPaise = (m: Record<string, number> = {}): number =>
   Object.values(m).reduce((a, b) => a + b, 0);
 
-/** Per-unit rates per bucket for a DISCO on a date; refuses partial data. */
+/**
+ * NEPRA sets these rates for a calendar year, and a new decision can come after the year starts.
+ * For a date after the newest rates we hold, this returns their last day: they are then carried
+ * forward, and the result must say so. Undefined when `asOf` is not newer than our rates.
+ */
+export function carriedFrom(
+  rows: ComponentRow[],
+  disco: string,
+  asOf: string, // YYYY-MM-DD
+  category = "average_all_consumers",
+): string | undefined {
+  const last = rows.filter((r) => r.disco === disco && r.category === category).map((r) => r.to).sort().pop();
+  return last !== undefined && asOf > last ? last : undefined;
+}
+
+/**
+ * Per-unit rates per bucket for a DISCO on a date; refuses partial data.
+ * A date after the newest rates uses those rates (see carriedFrom).
+ */
 export function componentRates(
   rows: ComponentRow[],
   disco: string,
@@ -75,9 +93,10 @@ export function componentRates(
 ): Rates {
   const rates: Rates = { capacity: 0, energy: 0, delivery: 0 };
   const seen = new Set<string>();
+  const on = carriedFrom(rows, disco, asOf, category) ?? asOf;
   for (const r of rows) {
     if (r.disco !== disco || r.category !== category) continue;
-    if (asOf < r.from || asOf > r.to) continue; // ISO dates compare as text
+    if (on < r.from || on > r.to) continue; // ISO dates compare as text
     rates[r.bucket] += Number(r.rate);
     seen.add(r.bucket);
   }

@@ -64,6 +64,8 @@ def sync(findings: list[Finding], checked_keys: list[str], run=_gh, dry_run: boo
             new = re.search(r"watchdog-hash:([0-9a-f]+)", body)
             if not old or not new or old.group(1) != new.group(1):
                 run(["issue", "comment", str(issue["number"]), "--body", "Update:\n\n" + f.detail])
+                # Save the new report on the issue, so the next run compares with it, not with the first one.
+                run(["issue", "edit", str(issue["number"]), "--title", f"[watchdog] {f.title}", "--body", body])
                 done.append(f"updated #{issue['number']}: {f.title}")
         else:
             out = run(["issue", "create", "--title", f"[watchdog] {f.title}", "--body", body, "--label", LABEL]).strip()

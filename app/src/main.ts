@@ -2,7 +2,7 @@ import "./style.css";
 import { initTheme } from "./theme";
 import { getLang, initialLang, setLang, t, type Key, type Lang } from "./i18n";
 import {
-  RatesError, ReconcileError, TOLERANCE_PAISE, isSmallGap, linesGap, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, mismatchHints, rupeeHundred,
+  RatesError, ReconcileError, TOLERANCE_PAISE, isSmallGap, linesGap, checkCostOfElectricity, checkTouCharge, peakWindowFor, componentRates, carriedFrom, mismatchHints, rupeeHundred,
   splitBill, toPaise,
   type ComponentRow, type ConsumerKind, type PeakWindow, type SlabCheck, type TouCheck, type SplitResult, type TariffRow,
 } from "./engine";
@@ -327,7 +327,8 @@ function sourcesCard(rows: { key: BucketKey; kind: string; label: string }[], ch
   card.append(el("p", "card-title", t("src.title")), el("p", "caveat in-card", t("caveat")));
 
   // As-of: the NEPRA row that applies on the bill date, the tariff guide's start date, and when we last checked.
-  const comp = data.components.find((c) => c.disco === "IESCO" && c.from <= date && date <= c.to);
+  const on = carriedFrom(data.components, "IESCO", date) ?? date;
+  const comp = data.components.find((c) => c.disco === "IESCO" && c.from <= on && on <= c.to);
   const guide = data.tariff[0];
   const used = new Set<string>([comp?.source ?? "", guide?.source ?? ""]);
   if (comp && guide) {
@@ -392,6 +393,10 @@ function renderResult() {
     key: b.key, kind: b.kind, label: t(`b.${b.key}` as Key), short: t(`s.${b.key}` as Key),
     pct: (r.buckets[b.key] / base) * 100,
   }));
+
+  // The bill is newer than the NEPRA rates we hold: say which ones the estimate uses.
+  const carried = carriedFrom(data.components, "IESCO", date);
+  if (carried) resultEl.append(el("p", "gap-note", t("carried", { date: fmtDate(carried) })));
 
   // 1. Donut and legend
   const summary = el("div", "summary");

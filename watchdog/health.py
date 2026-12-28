@@ -19,7 +19,8 @@ from .common import ROOT, Finding, today as _today
 
 DEFAULTS = {
     "warn_days_before_rates_expire": 45,   # tell us this long before the NEPRA year ends
-    "tariff_stale_days": 180,              # tariffs are rebased about yearly; 6 months old is worth a look
+    "tariff_stale_days": 400,              # tariffs are rebased about yearly, so look when a year is well past
+    "days_rates_may_be_carried": 180,      # the app carries the last NEPRA rates forward; after this, alarm
 }
 
 # Keys this module can close again when the problem goes away.
@@ -62,17 +63,30 @@ def check_health(root: Path = ROOT, today: date | None = None, cfg: dict | None 
 
 
 def check_rates_window(data: dict, today: date, cfg: dict) -> list[Finding]:
-    """NEPRA component rates must cover today; warn well before they run out."""
+    """NEPRA component rates should cover today; warn well before they run out.
+
+    After they end, the app carries the newest ones forward and says so, which is a warning for a
+    while and critical if no new rates have been added after several months.
+    """
     out: list[Finding] = []
     comps = [c for c in data["components"] if c["disco"] == "IESCO" and c["category"] == "average_all_consumers"]
     covering = [c for c in comps if c["from"] <= today.isoformat() <= c["to"]]
     cov = {c["bucket"] for c in covering}
-    if cov != {"capacity", "energy", "delivery"}:
+    need = {"capacity", "energy", "delivery"}
+    if cov != need:
         newest = max((c["to"] for c in comps), default="never")
+        complete = {c["bucket"] for c in comps if c["to"] == newest} == need
+        carried = (today - date.fromisoformat(newest)).days if complete else 0
+        if 0 < carried <= int(cfg["days_rates_may_be_carried"]):
+            out.append(Finding(
+                "health-rates-expiring", "warn", f"NEPRA component rates ended on {newest}; the app is carrying them forward",
+                f"No rates newer than {newest} are loaded. The app estimates later bills with those, and says so on screen.",
+                "When NEPRA publishes IESCO's new determination, add its rows to the component csv with source and "
+                "page, run `npm run data`, run the tests and ship.", auto_close=True))
+            return out
         out.append(Finding(
             "health-rates-expired", "critical", f"No NEPRA component rates cover today ({today})",
-            f"Rates cover up to {newest}. Bills dated after that fail with 'No NEPRA rates are loaded'. "
-            f"Buckets covered today: {sorted(cov) or 'none'}.",
+            f"Rates cover up to {newest}. Buckets covered today: {sorted(cov) or 'none'}.",
             "Add the new NEPRA determination rows to data/reference/tariff_component_iesco_*.csv, run `npm run data`, "
             "run the tests and ship.", auto_close=True))
         return out
@@ -81,7 +95,7 @@ def check_rates_window(data: dict, today: date, cfg: dict) -> list[Finding]:
     if left <= int(cfg["warn_days_before_rates_expire"]):
         out.append(Finding(
             "health-rates-expiring", "warn", f"NEPRA component rates run out in {left} day(s) ({last})",
-            f"After {last} the app shows 'No NEPRA rates are loaded' for every new bill until new rates are added.",
+            f"After {last} the app carries these rates forward, and says so on screen, until new rates are added.",
             "Find NEPRA's next IESCO determination or rebasing decision, add its rows to the component csv with "
             "source and page, run `npm run data`, run the tests and ship before that date.", auto_close=True))
     return out
